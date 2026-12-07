@@ -31,9 +31,9 @@ In the workshop, drag with the left mouse button to orbit the mech and use the w
     weak armour, strong missiles, middle-of-the-road cannons, plus **orbital strikes** and **air support**.
   - **The Confederación de Gran Colombia**: South America conquered under Argentina and Chile, named after Bolívar's Gran Colombia. Strongest cannons and
     energy weapons, weak armour and shields. The glass cannon.
-  - **The African Union** and **Tahaluf Alhilal**: strong armour, weak shields, weak energy weapons, the strongest
+  - **The Sankofa League** (Africa) and **Tahaluf Alhilal**: strong armour, weak shields, weak energy weapons, the strongest
     missiles and rockets. They are cheaper, so with equal budgets they field more walkers. Each has one quirk of its own:
-    Union field crews slowly repair armour mid-fight; Tahaluf reactors explode when a walker dies and their walkers run cool.
+    Sankofa field crews slowly repair armour mid-fight; Tahaluf reactors explode when a walker dies and their walkers run cool.
 - **Five walker classes**: 2-legged Strider (light scout), 3-legged Tripod, 4-legged Quadruped (medium),
   6-legged Hexapod (heavy), 8-legged Octopod (super-heavy). Bigger means more hardpoints, armour and mass, and less speed.
 - **The workshop**: chassis; a weapon on each hardpoint (small / medium / large slots; a bigger slot takes a smaller gun)

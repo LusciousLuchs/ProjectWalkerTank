@@ -13,7 +13,7 @@ static TechProfile brusselsPact() {
     t.power = 1.05f; t.turn = 1.05f; t.cooling = 1.05f; t.accuracy = 1.05f; t.range = 1.05f; t.cost = 1.15f; t.homing = 1.15f;
     t.orbital = true; t.airSupport = true; return t;
 }
-static TechProfile africanUnion() {
+static TechProfile sankofa() {
     TechProfile t; t.armor = 1.35f; t.shield = 0.50f; t.cannon = 1.0f; t.energy = 0.75f; t.missile = 1.40f;
     t.power = 0.90f; t.speed = 1.12f; t.turn = 1.05f; t.accuracy = 0.95f; t.cost = 0.75f; t.regen = 0.006f; return t;
 }
@@ -61,14 +61,15 @@ static const Faction TABLE[FACTION_COUNT] = {
         {0.22f, 0.32f, 0.52f}, {0.75f, 0.76f, 0.78f}, {0.85f, 0.15f, 0.18f}, "aegis_rack"
     },
     {
-        FactionId::Union, "The African Union", "Union",
+        FactionId::Sankofa, "The Sankofa League", "Sankofa",
         "A continent that decided to stop being someone's backyard.",
-        "The nations of Africa, united against Western imperialism. Not formally part of the Tianxia Compact, but "
+        "The nations of Africa, united against Western imperialism under an old Akan word: Sankofa, go back and fetch "
+        "what was taken. Not formally part of the Tianxia Compact, but "
         "aligned with it. Their engineers are the best improvisers alive: walkers are plated in thick salvaged armour, "
         "carry the strongest missile racks on the field, and are patched up mid-battle by field crews.",
         "Heavy armour. The strongest missiles and rockets. Fast. Cheapest to field. Field repairs slowly rebuild armour.",
         "Weak shields. Weak energy weapons. Modest reactors.",
-        6, africanUnion(),
+        6, sankofa(),
         {0.18f, 0.50f, 0.22f}, {0.90f, 0.72f, 0.12f}, {0.80f, 0.15f, 0.12f}, "kudu_scatter"
     },
     {

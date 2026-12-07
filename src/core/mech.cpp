@@ -75,8 +75,8 @@ static const std::vector<WeaponDef> WEAPONS = {
    2,FireKind::Rocket, 4.5f,0.5f,6.0f, 8.0f,30,4.5f,340,210,4.5f,4.0f,14,0,40,(int)FactionId::Tahaluf,{1.0f,0.5f,0.2f}},
  {"aegis_rack","Aegis Smart Rack","Pact seeker missiles: faster, tighter turn, hard to shake.",
    1,FireKind::Missile, 2.2f,0.5f,5.0f, 11,6,3.2f,520,260,2.0f,3.0f,16,3.2f,40,(int)FactionId::Pact,{0.7f,0.9f,1.0f}},
- {"kudu_scatter","Kudu Flak Scatter","Union flak. Fifteen light fragments: fills the air in front of a charge.",
-   1,FireKind::Bullet, 2.2f,0.4f,2.0f, 4.0f,15,0.8f,120,420,8.0f,0,-1,0,14,(int)FactionId::Union,{0.9f,0.8f,0.3f}},
+ {"kudu_scatter","Kudu Flak Scatter","Sankofa flak. Fifteen light fragments: fills the air in front of a charge.",
+   1,FireKind::Bullet, 2.2f,0.4f,2.0f, 4.0f,15,0.8f,120,420,8.0f,0,-1,0,14,(int)FactionId::Sankofa,{0.9f,0.8f,0.3f}},
  {"condor_ac","Cóndor Heavy Autocannon","Gran Colombian high-velocity cannon: longer range and quicker cycle than a standard heavy.",
    2,FireKind::Bullet, 6.0f,1.5f,3.8f, 45,1,0.7f,450,640,0.5f,0,-1,0,55,(int)FactionId::GranColombia,{1.0f,0.9f,0.3f}},
 };

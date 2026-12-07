@@ -71,7 +71,7 @@ int main() {
     CHECK(faction(FactionId::Pact).tech.orbital && faction(FactionId::Pact).tech.airSupport, "NATO has orbital and air support");
     for (int f = 0; f < FACTION_COUNT; f++) if (f != (int)FactionId::Pact) CHECK(!faction(f).tech.orbital && !faction(f).tech.airSupport, "only NATO calls support");
     { auto& co = faction(FactionId::Pact).tech; auto& ec = faction(FactionId::Tianxia).tech; auto& bo = faction(FactionId::GranColombia).tech;
-      auto& au = faction(FactionId::Union).tech; auto& ta = faction(FactionId::Tahaluf).tech;
+      auto& au = faction(FactionId::Sankofa).tech; auto& ta = faction(FactionId::Tahaluf).tech;
       CHECK(co.shield > 1 && ec.shield > 1 && co.armor < 1 && ec.armor < 1 && co.missile > 1 && ec.missile > 1, "NATO/Tianxia: shields up, armour down, missiles up");
       CHECK(ec.cannon > co.cannon && co.cannon == 1.0f, "Tianxia cannons beat NATO's middle-of-the-road ones");
       CHECK(bo.cannon > ec.cannon && bo.energy > 1.2f && bo.armor < 1 && bo.shield < 1, "Bolivar glass cannon");
