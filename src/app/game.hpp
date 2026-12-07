@@ -1,0 +1,53 @@
+#pragma once
+#include <string>
+#include <vector>
+#include "sim.hpp"
+#include "mechgfx.hpp"
+#include "raylib.h"
+
+enum class Mode { Menu, Pick, Hangar, Setup, Battle, Codex };
+
+struct Particle {
+    V3 pos, vel; float life = 0, maxLife = 1, size = 1, grow = 0; Col c; bool glow = false; float drag = 0;
+};
+
+struct Game {
+    Mode mode = Mode::Menu;
+    // the design in the workshop
+    MechDesign design;
+    int tab = 0;
+    std::string saveName = "my_mech";
+    std::vector<std::string> saved;
+    std::string message;               // short status line in the workshop
+    // hangar view
+    float hYaw = 0.6f, hPitch = 0.22f, hDist = 0; bool autoRotate = true, walkPreview = true, firstFrame = true;
+    MechVis hVis; float hWalkZ = 0, time = 0;
+    // battle
+    BattleConfig bcfg;
+    Battle battle;
+    std::vector<MechVis> vis;
+    std::vector<Particle> parts;
+    struct Wreck { float x, z, r; float t; };
+    std::vector<Wreck> wrecks;
+    struct Beam { float x, z, r, t; };
+    std::vector<Beam> beams;
+    float camYaw = 0, camPitch = 0.35f; bool paused = false;
+    PlayerInput input;
+    std::vector<std::string> feed; std::vector<float> feedAge;
+    float shake = 0;
+    Camera3D cam{};
+    int screenW = 1280, screenH = 720;
+    bool quit = false;
+    bool demo = false;                 // autopilot battles (screenshots)
+
+    void init();
+    void update(float dt);
+    void draw3D();
+    void startBattle();
+    void enterHangar(int faction);
+    void saveDesign(); void refreshSaved(); void loadDesign(const std::string& name);
+    V3 aimPoint(bool& hit);
+    void spawnFx(float dt);
+};
+MechDesign starterDesign(int faction);
+extern Game G;

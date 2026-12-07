@@ -1,0 +1,4 @@
+build/
+*.png.tmp
+autosave.json
+build-win/
