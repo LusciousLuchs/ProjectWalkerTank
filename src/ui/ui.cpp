@@ -417,7 +417,7 @@ static void drawSetup() {
     ImGui::InputInt("Map seed", &b.seed);
     ImGui::Separator();
     ImGui::TextWrapped("WASD move, mouse aims your torso, left click fires group 1, right click fires group 2, Esc pauses.");
-    if (faction(G.design.faction).tech.orbital) ImGui::TextWrapped("NATO support: Q calls an orbital strike on the crosshair, E calls in a bomber run.");
+    if (faction(G.design.faction).tech.orbital) ImGui::TextWrapped("Brussels Pact support: Q calls an orbital strike on the crosshair, E calls in a bomber run.");
     ImGui::Spacing();
     if (ImGui::Button("Back to the hangar", ImVec2(200, 40))) G.mode = Mode::Hangar;
     ImGui::SameLine();

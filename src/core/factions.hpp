@@ -6,13 +6,13 @@
 // plus a few traits that change how a faction fights. Balance lives here, in one table.
 //
 // The owner's brief (to do list, Dec 2026):
-//   NATO (Concord) and the Eastern Coalition: strong shields, weak armour, strong missiles.
-//     Concord: middle-of-the-road cannons, plus orbital weaponry and air support.
+//   NATO (the Brussels Pact) and the Eastern Coalition: strong shields, weak armour, strong missiles.
+//     The Pact: middle-of-the-road cannons, plus orbital weaponry and air support.
 //     Coalition: stronger cannons, and railguns (only they build them).
-//   South America (Bolivarians): strong cannons and energy weapons, weak armour and shields. The glass cannon.
+//   South America (the Confederación de Gran Colombia): strong cannons and energy weapons, weak armour and shields. The glass cannon.
 //   Africa (Union) and the Middle East (Tahaluf): strong armour, weak shields, weak energy weapons,
 //     the strongest missiles.
-enum class FactionId { Coalition = 0, Tahaluf, Concord, Union, Bolivarian, COUNT };
+enum class FactionId { Coalition = 0, Tahaluf, Pact, Union, GranColombia, COUNT };
 constexpr int FACTION_COUNT = (int)FactionId::COUNT;
 
 struct TechProfile {

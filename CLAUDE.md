@@ -14,7 +14,8 @@ See README.md for the feature list, controls, build commands and source layout.
 - Design the mech, detail it, attach weapons; fight other mechs. Five factions (see src/core/factions.hpp for the
   faction strengths and weaknesses the owner set, verbatim in the comment there).
 - Walker classes: 2 legs small, 3 legs, 4 legs medium, 6 legs heavy, 8 legs super heavy.
-- "The Old Alliance" needed a new name: "The Atlantic Concord" is a working name (marked as such in the text).
+- "The Old Alliance" is named **The Brussels Pact** (the owner's choice; "Pact" in the HUD). It was "The Atlantic Concord" as a working name before that.
+- South America is the **Confederación de Gran Colombia** (the owner's choice; "Gran Colombia" in the HUD), formerly "The Bolivarian Confederation".
 
 ## Technical notes
 - Coordinates: y up, yaw 0 faces +z, positive yaw turns toward +x. A mech's local +x is its LEFT (hardpoint labels

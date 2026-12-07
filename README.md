@@ -16,8 +16,8 @@ Pick one of five world powers, design a walker in the workshop, then take it int
 | Mouse | aim; the torso turns toward the crosshair at its own turn rate |
 | Left click / Space | fire weapon group 1 |
 | Right click | fire weapon group 2 |
-| Q | orbital strike on the crosshair (NATO only) |
-| E | bomber run over the crosshair (NATO only) |
+| Q | orbital strike on the crosshair (Brussels Pact only) |
+| E | bomber run over the crosshair (Brussels Pact only) |
 | Esc | pause |
 
 In the workshop, drag with the left mouse button to orbit the mech and use the wheel to zoom.
@@ -27,9 +27,9 @@ In the workshop, drag with the left mouse button to orbit the mech and use the w
 - **Five factions**, each with its own technology profile, livery, signature weapon and lore (see the Codex in-game):
   - **The Eastern Coalition**: the Asian states under the Chinese banner, with North Korea, Mongolia, Russia and Iran.
     Strong shields, weak armour, strong missiles, the strongest cannons, and the only railguns in the world.
-  - **The Atlantic Concord** (*working name* for the old NATO alliance; shown as "NATO" in the HUD): strong shields,
+  - **The Brussels Pact** (what is left of NATO, run from its old headquarters in Brussels): strong shields,
     weak armour, strong missiles, middle-of-the-road cannons, plus **orbital strikes** and **air support**.
-  - **The Bolivarian Confederation**: South America conquered under Argentina and Chile. Strongest cannons and
+  - **The Confederación de Gran Colombia**: South America conquered under Argentina and Chile, named after Bolívar's Gran Colombia. Strongest cannons and
     energy weapons, weak armour and shields. The glass cannon.
   - **The African Union** and **Tahaluf Alhilal**: strong armour, weak shields, weak energy weapons, the strongest
     missiles and rockets. They are cheaper, so with equal budgets they field more walkers. Each has one quirk of its own:

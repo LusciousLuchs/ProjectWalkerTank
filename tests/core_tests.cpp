@@ -34,7 +34,7 @@ int main() {
     for (int i = 0; i < 5; i++) setMount(a, i, "rail");
     CHECK(computeStats(a).speed < s1.speed, "overload slows");
     // json round trip
-    MechDesign b = sample(FactionId::Concord, ChassisId::Hexapod, "hlaser"), c;
+    MechDesign b = sample(FactionId::Pact, ChassisId::Hexapod, "hlaser"), c;
     b.name = "Test"; b.primary[0] = 0.25f;
     CHECK(designFromJson(designToJson(b), c) && c.name == "Test" && c.mounts.size() == b.mounts.size() && std::fabs(c.primary[0] - 0.25f) < 1e-5f, "json round trip");
     CHECK(!designFromJson("not json", c), "bad json rejected");
@@ -68,9 +68,9 @@ int main() {
       CHECK(faction(1).tech.deathBlast > 0 && faction(0).tech.deathBlast == 0, "death blast is Tahaluf"); }
     // the owner's faction brief
     CHECK(findWeapon("rail")->exclusive == (int)FactionId::Coalition, "railguns are Coalition only");
-    CHECK(faction(FactionId::Concord).tech.orbital && faction(FactionId::Concord).tech.airSupport, "NATO has orbital and air support");
-    for (int f = 0; f < FACTION_COUNT; f++) if (f != (int)FactionId::Concord) CHECK(!faction(f).tech.orbital && !faction(f).tech.airSupport, "only NATO calls support");
-    { auto& co = faction(FactionId::Concord).tech; auto& ec = faction(FactionId::Coalition).tech; auto& bo = faction(FactionId::Bolivarian).tech;
+    CHECK(faction(FactionId::Pact).tech.orbital && faction(FactionId::Pact).tech.airSupport, "NATO has orbital and air support");
+    for (int f = 0; f < FACTION_COUNT; f++) if (f != (int)FactionId::Pact) CHECK(!faction(f).tech.orbital && !faction(f).tech.airSupport, "only NATO calls support");
+    { auto& co = faction(FactionId::Pact).tech; auto& ec = faction(FactionId::Coalition).tech; auto& bo = faction(FactionId::GranColombia).tech;
       auto& au = faction(FactionId::Union).tech; auto& ta = faction(FactionId::Tahaluf).tech;
       CHECK(co.shield > 1 && ec.shield > 1 && co.armor < 1 && ec.armor < 1 && co.missile > 1 && ec.missile > 1, "NATO/Coalition: shields up, armour down, missiles up");
       CHECK(ec.cannon > co.cannon && co.cannon == 1.0f, "Coalition cannons beat NATO's middle-of-the-road ones");
@@ -78,7 +78,7 @@ int main() {
       CHECK(au.armor > 1.2f && ta.armor > 1.2f && au.shield < 1 && ta.shield < 1 && au.energy < 1 && ta.energy < 1, "Africa/Middle East: armour up, shields and energy down");
       for (int f = 0; f < FACTION_COUNT; f++) CHECK(faction(f).tech.missile <= au.missile && faction(f).tech.missile <= ta.missile, "Africa/Middle East strongest missiles"); }
     // shields soak damage before armour; lasers strip them faster than bullets
-    { BattleConfig cfg; cfg.player = sample(FactionId::Concord, ChassisId::Quad, "ac40"); cfg.enemyCount = 1; cfg.budget = false;
+    { BattleConfig cfg; cfg.player = sample(FactionId::Pact, ChassisId::Quad, "ac40"); cfg.enemyCount = 1; cfg.budget = false;
       Battle bb; bb.init(cfg); Mech& p = bb.mechs[0];
       CHECK(p.shield > 0, "shield up");
       float a0 = p.armor; Projectile pr; pr.owner = 1; pr.team = 1; pr.damage = 50; pr.src = FireKind::Bullet;
@@ -87,7 +87,7 @@ int main() {
       CHECK(p.armor == a0 && p.shield < p.shieldMax, "shield takes the hit");
       CHECK(vsShield(FireKind::Beam) > vsShield(FireKind::Bullet), "lasers better against shields"); }
     // an orbital strike lands and hurts
-    { BattleConfig cfg; cfg.player = sample(FactionId::Concord, ChassisId::Quad, "ac40"); cfg.enemyCount = 1; cfg.budget = false; cfg.enemyFaction = 3;
+    { BattleConfig cfg; cfg.player = sample(FactionId::Pact, ChassisId::Quad, "ac40"); cfg.enemyCount = 1; cfg.budget = false; cfg.enemyFaction = 3;
       Battle bb; bb.init(cfg); bb.mechs[0].orbitalCd = 0; Mech& e = bb.mechs[1]; float ex = e.x, ez = e.z;
       float hp0 = e.shield + e.armor + e.structure;
       CHECK(bb.callOrbital(bb.mechs[0], {e.x, 0, e.z}), "orbital called");
