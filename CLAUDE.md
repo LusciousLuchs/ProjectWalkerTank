@@ -13,7 +13,10 @@ See README.md for the feature list, controls, build commands and source layout.
 ## The owner's design brief
 - Design the mech, detail it, attach weapons; fight other mechs. Five factions (see src/core/factions.hpp for the
   faction strengths and weaknesses the owner set, verbatim in the comment there).
-- Walker classes: 2 legs small, 3 legs, 4 legs medium, 6 legs heavy, 8 legs super heavy.
+- Walker frames: 2, 3, 4, 6 or 8 legs. The owner: "leg count isn't the only determining factor for weight and size":
+  legs and size (light / medium / heavy / super-heavy) are separate choices in any combination (mech.cpp LEGS x SIZES).
+- "This game is about making mechs and then fighting them": favour design freedom in the workshop.
+- The Sankofa League is the lowest tech of the five and the cheapest overall (the owner's call).
 - "The Old Alliance" is named **The Brussels Pact** (the owner's choice; "Pact" in the HUD). It was "The Atlantic Concord" as a working name before that.
 - South America is the **Confederación de Gran Colombia** (the owner's choice; "Gran Colombia" in the HUD), formerly "The Bolivarian Confederation".
 - The Chinese-led bloc is **The Tianxia Compact** (the owner's choice; "Tianxia" in the HUD), formerly "The Eastern Coalition".

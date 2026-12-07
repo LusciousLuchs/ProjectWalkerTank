@@ -32,10 +32,13 @@ In the workshop, drag with the left mouse button to orbit the mech and use the w
   - **The Confederación de Gran Colombia**: South America conquered under Argentina and Chile, named after Bolívar's Gran Colombia. Strongest cannons and
     energy weapons, weak armour and shields. The glass cannon.
   - **The Sankofa League** (Africa) and **Tahaluf Alhilal**: strong armour, weak shields, weak energy weapons, the strongest
-    missiles and rockets. They are cheaper, so with equal budgets they field more walkers. Each has one quirk of its own:
+    missiles and rockets. They are cheaper, so with equal budgets they field more walkers; the Sankofa League is the lowest tech
+    of the five and by far the cheapest (5 walkers where most field 3). Each has one quirk of its own:
     Sankofa field crews slowly repair armour mid-fight; Tahaluf reactors explode when a walker dies and their walkers run cool.
-- **Five walker classes**: 2-legged Strider (light scout), 3-legged Tripod, 4-legged Quadruped (medium),
-  6-legged Hexapod (heavy), 8-legged Octopod (super-heavy). Bigger means more hardpoints, armour and mass, and less speed.
+- **Walker frames: legs and size are separate choices**, in any combination (a super-heavy biped, a light octopod):
+  - **Legs** (2, 3, 4, 6 or 8): fewer legs are faster and more agile; more legs carry more weight, hold the guns
+    steadier (tighter spread) and add hardpoints on a longer back (6 legs +1, 8 legs +2), but are slower and turn worse.
+  - **Size** (light, medium, heavy, super-heavy): sets tonnage, armour, structure, reactor, cooling and the hardpoints.
 - **The workshop**: chassis; a weapon on each hardpoint (small / medium / large slots; a bigger slot takes a smaller gun)
   in two fire groups; armour tier, reactor, shield generator, heat sinks; hull shape, cockpit, leg style, armour plating,
   ten detail parts, three paint colours, five patterns, emblems and a hull number. Live stats: load, speed, shields,
@@ -59,15 +62,15 @@ cmake -S . -B build -DWALKER_NATIVE_APP=ON && cmake --build build -j        # th
 cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake-mingw-toolchain.cmake && cmake --build build-win -j   # Windows .exe from Linux (MinGW-w64)
 ```
 
-Screenshots without a display: `xvfb-run walker --scene battle --demo --faction 2 --chassis 3 --frames 600 --shot out.png`
-(`--scene menu|pick|codex|hangar|setup|battle`, `--enemy F`, `--count N`, `--seed S`, `--size WxH`).
+Screenshots without a display: `xvfb-run walker --scene battle --demo --faction 2 --legs 3 --size 2 --frames 600 --shot out.png`
+(`--scene menu|pick|codex|hangar|setup|battle`, `--legs L`, `--size S`, `--enemy F`, `--count N`, `--seed S`, `--window WxH`).
 
 ## Source layout
 
 ```
 src/core/   the game with no graphics. The tests use this layer alone.
   factions.*  the five powers: technology multipliers, traits, lore, liveries
-  mech.*      chassis, weapons, designs, stats, auto-generated enemy designs, JSON
+  mech.*      frames (leg layouts x sizes), weapons, designs, stats, auto-generated enemy designs, JSON
   sim.*       the battle: movement, shields and armour, projectiles, AI, orbital and air strikes
 src/app/    raylib
   draw3d.*    flat-shaded low-poly primitives with a transform stack

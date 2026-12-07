@@ -24,7 +24,7 @@ bool solveArc(float v, float g, float d, float dh, float& pitch) {
 }
 
 V3 Battle::muzzleWorld(const Mech& m, int hp) const {
-    const Chassis& c = chassis(m.design.chassis);
+    const Chassis& c = chassisOf(m.design);
     const Hardpoint& h = c.hardpoints[std::clamp(hp, 0, (int)c.hardpoints.size() - 1)];
     float sy = std::sin(m.torsoYaw), cy = std::cos(m.torsoYaw);
     // forward = (sin,cos) in (x,z); right = (cos,-sin)
@@ -75,13 +75,15 @@ void Battle::init(const BattleConfig& c) {
     int count = fieldedCount(c.enemyCount, c.enemyFaction, c.budget);
     cfg.enemyCount = count;
     for (int i = 0; i < count; i++) {
-        float r = rng.uni();
-        int diff = c.difficulty;
-        ChassisId ch = r < 0.30f ? ChassisId::Biped : r < 0.55f ? ChassisId::Tripod : r < 0.80f ? ChassisId::Quad
-                       : (r < 0.94f || diff == 0) ? ChassisId::Hexapod : ChassisId::Octopod;
-        if (diff == 0 && (ch == ChassisId::Hexapod || ch == ChassisId::Octopod) && rng.chance(0.6f)) ch = ChassisId::Quad;
-        if (c.enemyChassis >= 0) ch = (ChassisId)c.enemyChassis;
-        MechDesign d = autoDesign((FactionId)c.enemyFaction, ch, rng, diff);
+        int diff = std::clamp(c.difficulty, 0, 2);
+        // any leg layout; sizes get heavier with the skill setting
+        ChassisId ch = (ChassisId)rng.irange(0, CHASSIS_COUNT - 1);
+        static const float SIZE_ODDS[3][SIZE_COUNT] = {{0.45f, 0.40f, 0.15f, 0}, {0.25f, 0.40f, 0.27f, 0.08f}, {0.10f, 0.35f, 0.35f, 0.20f}};
+        float r = rng.uni(); int sz = 0;
+        for (float acc = SIZE_ODDS[diff][0]; sz < SIZE_COUNT - 1 && r > acc; acc += SIZE_ODDS[diff][++sz]) {}
+        if (c.enemyLegs >= 0) ch = (ChassisId)c.enemyLegs;
+        if (c.enemySize >= 0) sz = c.enemySize;
+        MechDesign d = autoDesign((FactionId)c.enemyFaction, ch, (SizeId)sz, rng, diff);
         Mech e; float ang = rng.range(-0.8f, 0.8f);
         makeMech(e, d, 1, false, std::sin(ang) * cfg.arena * 0.6f + (i - count * 0.5f) * 14.0f, cfg.arena * 0.65f + rng.range(-20, 20), PI);
         e.id = (int)mechs.size();
@@ -143,7 +145,7 @@ static void damageMech(Battle& b, Mech& m, float dmg, V3 from, int owner, FireKi
 
 static void killMech(Battle& b, Mech& m, int killer) {
     m.alive = false; m.structure = 0;
-    const Chassis& c = chassis(m.design.chassis);
+    const Chassis& c = chassisOf(m.design);
     static const float fire[3] = {1.0f, 0.6f, 0.2f};
     spawnFx(b, FxKind::Explosion, {m.x, c.hullY, m.z}, c.radius * 1.8f, fire);
     spawnFx(b, FxKind::Wreck, {m.x, 0, m.z}, c.radius, nullptr);
@@ -169,7 +171,7 @@ static void explode(Battle& b, V3 p, float splash, float dmg, int owner, int tea
     if (splash <= 0) return;
     for (auto& o : b.mechs) {
         if (!o.alive || o.team == team) continue;
-        float d = std::hypot(o.x - p.x, o.z - p.z) - chassis(o.design.chassis).radius;
+        float d = std::hypot(o.x - p.x, o.z - p.z) - chassisOf(o.design).radius;
         if (d < splash) damageMech(b, o, dmg * (1.0f - std::max(0.0f, d) / splash * 0.7f), p, owner, kind);
     }
 }
@@ -192,7 +194,7 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
     }
     float horiz = std::hypot(aim.x - mp.x, aim.z - mp.z);
     for (int i = 0; i < d.count; i++) {
-        float spreadDeg = d.spread / std::max(0.3f, t.accuracy);
+        float spreadDeg = d.spread / std::max(0.3f, t.accuracy * m.stats.stability);   // fire control x a steady frame
         // heavier mechs are steadier gun platforms; a charging light mech is not
         float sy = b.rng.gauss() * spreadDeg * PI / 180.0f * 0.5f, sp = b.rng.gauss() * spreadDeg * PI / 180.0f * 0.5f;
         Projectile p; p.owner = m.id; p.team = m.team; p.pos = p.prev = mp; p.damage = d.damage * damageMul(t, d.kind); p.src = d.kind;
@@ -236,7 +238,7 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
 
 // ------------------------------------------------------------------ movement
 static void collide(Battle& b, Mech& m) {
-    float R = chassis(m.design.chassis).radius;
+    float R = chassisOf(m.design).radius;
     for (auto& o : b.obstacles) {
         float dx = m.x - o.x, dz = m.z - o.z, d = std::hypot(dx, dz), minD = o.r * 0.9f + R * 0.8f;
         if (d < minD && d > 1e-3f) { m.x = o.x + dx / d * minD; m.z = o.z + dz / d * minD; }
@@ -244,7 +246,7 @@ static void collide(Battle& b, Mech& m) {
     for (auto& e : b.mechs) {
         if (!e.alive || e.id == m.id) continue;
         float dx = m.x - e.x, dz = m.z - e.z, d = std::hypot(dx, dz);
-        float minD = (R + chassis(e.design.chassis).radius) * 0.8f;
+        float minD = (R + chassisOf(e.design).radius) * 0.8f;
         if (d < minD && d > 1e-3f) { float push = (minD - d) * 0.5f; m.x += dx / d * push; m.z += dz / d * push; }
     }
     float lim = b.cfg.arena - R;
@@ -301,7 +303,7 @@ static bool lineBlocked(Battle& b, V3 a, V3 c) {
 static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
     Mech* foe = nearestFoe(b, m);
     if (!foe) { driveMech(b, m, dt, 0, 0, m.torsoYaw); return; }
-    const Chassis& fc = chassis(foe->design.chassis);
+    const Chassis& fc = chassisOf(foe->design);
     float dx = foe->x - m.x, dz = foe->z - m.z, dist = std::hypot(dx, dz);
     float toFoe = std::atan2(dx, dz);
     m.strafeTimer -= dt;
@@ -314,7 +316,7 @@ static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
     side = m.strafeDir * (dist < m.wantRange * 1.5f ? 0.7f : 0.2f);
     // steer round obstacles in the way
     float avoidX = 0, avoidZ = 0;
-    float Rm = chassis(m.design.chassis).radius;
+    float Rm = chassisOf(m.design).radius;
     for (auto& o : b.obstacles) {
         float ox = o.x - m.x, oz = o.z - m.z, od = std::hypot(ox, oz);
         if (od < o.r + Rm + 14 && od > 0.01f) { avoidX -= ox / od * (1.0f - od / (o.r + Rm + 14)); avoidZ -= oz / od * (1.0f - od / (o.r + Rm + 14)); }
@@ -360,7 +362,7 @@ static void playerThink(Battle& b, Mech& m, float dt, const PlayerInput& in) {
     for (auto& w : m.weapons) {
         bool want = w.group == 2 ? in.fire2 : in.fire1;
         if (!want || w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0) continue;
-        V3 aim = in.hasAim ? in.aimPoint : V3{m.x + std::sin(m.torsoYaw) * 200, chassis(m.design.chassis).hullY, m.z + std::cos(m.torsoYaw) * 200};
+        V3 aim = in.hasAim ? in.aimPoint : V3{m.x + std::sin(m.torsoYaw) * 200, chassisOf(m.design).hullY, m.z + std::cos(m.torsoYaw) * 200};
         fireWeapon(b, m, w, aim);
     }
 }
@@ -445,7 +447,7 @@ void Battle::step(float dt, const PlayerInput& in) {
         p.prev = p.pos;
         if (p.kind == ProjKind::Missile && p.target >= 0 && mechs[p.target].alive) {
             const Mech& t = mechs[p.target];
-            V3 want = norm3(V3{t.x, chassis(t.design.chassis).hullY, t.z} - p.pos);
+            V3 want = norm3(V3{t.x, chassisOf(t.design).hullY, t.z} - p.pos);
             V3 v = norm3(p.vel);
             float turn = std::min(1.0f, p.homing * dt);
             V3 nv = norm3(v * (1.0f - turn) + want * turn);
@@ -480,7 +482,7 @@ void Battle::step(float dt, const PlayerInput& in) {
         // mechs: cylinder vs swept segment
         for (auto& m : mechs) {
             if (!m.alive || m.team == p.team) continue;
-            const Chassis& c = chassis(m.design.chassis);
+            const Chassis& c = chassisOf(m.design);
             float dx = p.pos.x - p.prev.x, dz = p.pos.z - p.prev.z, l2 = dx * dx + dz * dz;
             float t = l2 > 1e-6f ? std::clamp(((m.x - p.prev.x) * dx + (m.z - p.prev.z) * dz) / l2, 0.0f, 1.0f) : 0;
             float px = p.prev.x + dx * t, pz = p.prev.z + dz * t, py = p.prev.y + (p.pos.y - p.prev.y) * t;

@@ -4,40 +4,75 @@
 #include <json.hpp>
 using nlohmann::json;
 
-// ====================================================================== chassis
-// Sizes grow with leg count, as the owner's brief: 2 small, 3 small-medium, 4 medium, 6 heavy, 8 super heavy.
-static const std::vector<Chassis> CHASSIS = {
-    { ChassisId::Biped, "Strider", "Light scout, two legs",
-      "Fast and fragile. Two legs make it the quickest thing on the field and the easiest to knock over. "
-      "Few hardpoints; every one counts.",
-      2, 2.6f, 2.0f, 3.4f, 4.4f, 4.0f, 1.0f, 2.2f, 2.2f, 6.5f, 25, 35, 2.5f, 420, 180, 17.0f, 150, 200, 9, 6, 70,
-      { {"Right arm", -1.7f, 0.1f, 0.9f, 1}, {"Left arm", 1.7f, 0.1f, 0.9f, 1}, {"Shoulder", 0.0f, 1.3f, 0.2f, 0} } },
-    { ChassisId::Tripod, "Tripod", "Skirmisher, three legs",
-      "Stable on rough ground and hard to flank, with a legs-forward stance that lets it turn on a coin. A good "
-      "all-rounder for a pilot who wants to stay mobile.",
-      3, 3.2f, 2.3f, 4.2f, 5.0f, 4.6f, 1.5f, 2.8f, 2.8f, 7.5f, 40, 55, 4.0f, 600, 250, 14.5f, 120, 160, 14, 8, 115,
-      { {"Right arm", -2.0f, 0.0f, 0.9f, 1}, {"Left arm", 2.0f, 0.0f, 0.9f, 1}, {"Roof", 0.0f, 1.4f, 0.4f, 1}, {"Chin", 0.0f, -0.6f, 2.0f, 0} } },
-    { ChassisId::Quad, "Quadruped", "Medium walker, four legs",
-      "The line walker. Four legs make a stable gun platform with room for heavy weapons and a long, "
-      "defensible hull. Not fast, not slow.",
-      4, 3.6f, 2.6f, 6.0f, 6.2f, 5.8f, 2.0f, 3.2f, 3.4f, 9.5f, 60, 85, 7.0f, 900, 380, 11.5f, 90, 120, 22, 11, 175,
-      { {"Right cannon", -2.1f, 0.2f, 1.5f, 2}, {"Left cannon", 2.1f, 0.2f, 1.5f, 2}, {"Roof", 0.0f, 1.6f, 0.2f, 1},
-        {"Chin", 0.0f, -0.5f, 3.0f, 0}, {"Rear", 0.0f, 0.9f, -2.6f, 0} } },
-    { ChassisId::Hexapod, "Hexapod", "Heavy walker, six legs",
-      "A moving fortress. Six legs carry heavy armour and multiple large weapons; slow to turn, very hard to put down.",
-      6, 4.4f, 3.2f, 8.0f, 8.0f, 7.4f, 3.0f, 3.6f, 4.8f, 12.5f, 110, 150, 14.0f, 1600, 700, 8.0f, 60, 80, 40, 16, 300,
-      { {"Right cannon", -2.6f, 0.3f, 2.0f, 2}, {"Left cannon", 2.6f, 0.3f, 2.0f, 2}, {"Roof left", -1.3f, 1.9f, 0.0f, 1}, {"Roof right", 1.3f, 1.9f, 0.0f, 1},
-        {"Chin left", -0.9f, -0.5f, 4.0f, 0}, {"Chin right", 0.9f, -0.5f, 4.0f, 0}, {"Rear", 0.0f, 1.2f, -3.6f, 0} } },
-    { ChassisId::Octopod, "Octopod", "Super-heavy walker, eight legs",
-      "The siege engine. Enormous, slow, and carrying the heaviest guns ever bolted to a walker. If it is "
-      "shooting at you, you should already be moving.",
-      8, 5.6f, 4.2f, 10.5f, 10.5f, 9.6f, 4.2f, 4.2f, 6.8f, 17.0f, 220, 310, 30.0f, 2800, 1200, 5.5f, 42, 55, 75, 26, 600,
-      { {"Main gun left", -3.4f, 0.8f, 3.0f, 2}, {"Main gun right", 3.4f, 0.8f, 3.0f, 2}, {"Spine", 0.0f, 2.6f, 0.0f, 2}, {"Turret left", -2.0f, 2.3f, 2.2f, 1},
-        {"Turret right", 2.0f, 2.3f, 2.2f, 1}, {"Flank left", -3.4f, 0.6f, -2.2f, 1}, {"Flank right", 3.4f, 0.6f, -2.2f, 1},
-        {"Chin", 0.0f, -0.7f, 5.2f, 0}, {"Rear", 0.0f, 1.8f, -4.8f, 0} } },
+// ====================================================================== frames
+static const LegType LEGS[CHASSIS_COUNT] = {
+    {"Biped", "Two legs. The fastest gait and quick on its feet, but it carries the least and rocks with every step, "
+              "so its guns are the least steady.", 2, 0.85f, 1.22f, 1.15f, 0.85f, 0.92f, 0.92f, 0.80f, 1.10f, 1.06f, 0},
+    {"Tripod", "Three legs. Turns on a coin and is hard to flank. A little quicker than four legs, a little less load.",
+              3, 0.95f, 1.08f, 1.30f, 0.95f, 0.96f, 0.97f, 0.88f, 1.00f, 1.00f, 0},
+    {"Quadruped", "Four legs. The balanced layout: a stable gun platform with no strong weakness.",
+              4, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 0},
+    {"Hexapod", "Six legs. Carries more and steadies the guns, with room on its long back for an extra hardpoint. "
+              "Slower, and slow to turn.", 6, 1.12f, 0.88f, 0.85f, 1.10f, 1.08f, 1.10f, 1.15f, 0.95f, 0.98f, 1},
+    {"Octopod", "Eight legs. The heaviest load and the steadiest gun platform, with two extra hardpoints. "
+              "Slowest of all, and turns like a ship.", 8, 1.25f, 0.78f, 0.72f, 1.20f, 1.16f, 1.22f, 1.28f, 0.92f, 0.96f, 2},
 };
-const Chassis& chassis(ChassisId id) { return CHASSIS[(int)id]; }
-const Chassis& chassis(int id) { return CHASSIS[std::clamp(id, 0, CHASSIS_COUNT - 1)]; }
+static const SizeClass SIZES[SIZE_COUNT] = {
+    {"Light", "Scout and raider frames. Quick, cheap and fragile, with a few medium guns at most.",
+      2.8f, 2.1f, 3.8f, 4.8f, 4.4f, 2.6f, 2.4f,   28, 40, 3.0f, 460, 190, 15.0f, 130, 180, 10, 6.5f, 80},
+    {"Medium", "Line walkers. Two large hardpoints and solid armour.",
+      3.6f, 2.6f, 5.4f, 6.0f, 5.6f, 3.2f, 3.3f,   58, 82, 6.5f, 880, 370, 11.5f, 90, 125, 21, 10.5f, 170},
+    {"Heavy", "Moving fortresses. Heavy armour and a battery of guns.",
+      4.4f, 3.2f, 7.4f, 7.8f, 7.2f, 3.6f, 4.5f,   110, 152, 14.0f, 1600, 700, 8.2f, 62, 85, 40, 16, 300},
+    {"Super-heavy", "Siege engines. Enormous, slow, and carrying the heaviest guns ever bolted to a walker.",
+      5.6f, 4.2f, 10.0f, 10.2f, 9.4f, 4.2f, 6.5f, 220, 305, 30.0f, 2800, 1200, 5.8f, 44, 58, 74, 26, 590},
+};
+const LegType& legType(int i) { return LEGS[std::clamp(i, 0, CHASSIS_COUNT - 1)]; }
+const SizeClass& sizeClass(int i) { return SIZES[std::clamp(i, 0, SIZE_COUNT - 1)]; }
+
+// hardpoints by size, as fractions of the hull's half-width, half-height and half-length
+struct HpFrac { const char* label; float fx, fy, fz; int size; };
+static const std::vector<HpFrac> HP[SIZE_COUNT] = {
+    { {"Right arm", -1.20f, 0.10f, 0.50f, 1}, {"Left arm", 1.20f, 0.10f, 0.50f, 1}, {"Shoulder", 0, 1.25f, 0.10f, 0} },
+    { {"Right cannon", -1.17f, 0.15f, 0.50f, 2}, {"Left cannon", 1.17f, 0.15f, 0.50f, 2}, {"Roof", 0, 1.23f, 0.07f, 1},
+      {"Chin", 0, -0.38f, 1.0f, 0}, {"Rear", 0, 0.69f, -0.87f, 0} },
+    { {"Right cannon", -1.18f, 0.19f, 0.50f, 2}, {"Left cannon", 1.18f, 0.19f, 0.50f, 2}, {"Roof right", -0.59f, 1.19f, 0, 1},
+      {"Roof left", 0.59f, 1.19f, 0, 1}, {"Chin right", -0.41f, -0.31f, 1.0f, 0}, {"Chin left", 0.41f, -0.31f, 1.0f, 0}, {"Rear", 0, 0.75f, -0.9f, 0} },
+    { {"Main gun right", -1.21f, 0.38f, 0.57f, 2}, {"Main gun left", 1.21f, 0.38f, 0.57f, 2}, {"Spine", 0, 1.24f, 0, 2},
+      {"Turret right", -0.71f, 1.10f, 0.42f, 1}, {"Turret left", 0.71f, 1.10f, 0.42f, 1}, {"Flank right", -1.21f, 0.29f, -0.42f, 1},
+      {"Flank left", 1.21f, 0.29f, -0.42f, 1}, {"Chin", 0, -0.33f, 0.99f, 0}, {"Rear", 0, 0.86f, -0.91f, 0} },
+};
+
+static Chassis buildFrame(int l, int sz) {
+    const LegType& L = LEGS[l]; const SizeClass& S = SIZES[sz];
+    Chassis c;
+    c.legType = l; c.size = sz; c.legs = L.legs;
+    c.name = std::string(S.name) + " " + L.name;
+    c.hullW = S.hullW; c.hullH = S.hullH * L.hullH; c.hullL = S.hullL * L.hullL;
+    c.hullY = S.hullY * L.height; c.legLen = S.legLen * L.height; c.stride = S.stride;
+    c.radius = S.radius * (0.85f + 0.15f * L.hullL); c.height = c.hullY + c.hullH * 0.5f + S.hullH * 0.35f;
+    c.mass = S.mass * L.mass; c.maxMass = S.maxMass * L.load;
+    c.armorMass = S.armorMass; c.armor = S.armor; c.structure = S.structure;
+    c.speed = S.speed * L.speed; c.turn = S.turn * L.turn; c.torsoTurn = S.torsoTurn * L.turn;
+    c.stability = L.stability; c.power = S.power; c.cooling = S.cooling; c.cost = S.cost * L.cost;
+    for (auto& h : HP[sz]) c.hardpoints.push_back({h.label, h.fx * c.hullW * 0.5f, h.fy * c.hullH * 0.5f, h.fz * c.hullL * 0.5f, h.size});
+    // more legs, a longer back: extra hardpoints there
+    int extraSize = sz >= 2 ? 1 : 0;
+    if (L.extraHardpoints == 1) c.hardpoints.push_back({"Back deck", 0, c.hullH * 0.55f, -c.hullL * 0.30f, extraSize});
+    if (L.extraHardpoints == 2) {
+        c.hardpoints.push_back({"Rear flank right", -c.hullW * 0.6f, -c.hullH * 0.05f, -c.hullL * 0.36f, extraSize});
+        c.hardpoints.push_back({"Rear flank left", c.hullW * 0.6f, -c.hullH * 0.05f, -c.hullL * 0.36f, extraSize});
+    }
+    return c;
+}
+static const std::vector<Chassis>& frames() {
+    static std::vector<Chassis> F;
+    if (F.empty()) for (int l = 0; l < CHASSIS_COUNT; l++) for (int s = 0; s < SIZE_COUNT; s++) F.push_back(buildFrame(l, s));
+    return F;
+}
+const Chassis& chassis(int l, int s) { return frames()[std::clamp(l, 0, CHASSIS_COUNT - 1) * SIZE_COUNT + std::clamp(s, 0, SIZE_COUNT - 1)]; }
+const Chassis& chassisOf(const MechDesign& d) { return chassis(d.legType, d.size); }
+int defaultSize(int l) { static const int m[CHASSIS_COUNT] = {0, 0, 1, 2, 3}; return m[std::clamp(l, 0, CHASSIS_COUNT - 1)]; }
 
 // ====================================================================== weapons
 // damage is per projectile; a volley is count projectiles. dps = damage*count/cooldown.
@@ -116,7 +151,7 @@ void setMount(MechDesign& d, int hp, const std::string& id) {
 }
 
 MechStats computeStats(const MechDesign& d) {
-    const Chassis& c = chassis(d.chassis);
+    const Chassis& c = chassisOf(d);
     const TechProfile& t = faction(d.faction).tech;
     MechStats s;
     int at = std::clamp(d.armorTier, 0, 3), rt = std::clamp(d.reactorTier, 0, 2), st = std::clamp(d.shieldTier, 0, 2);
@@ -151,6 +186,7 @@ MechStats computeStats(const MechDesign& d) {
     float turnMul = std::clamp(1.2f - 0.25f * load, 0.3f, 1.2f);
     s.turn = c.turn * t.turn * turnMul;
     s.torsoTurn = c.torsoTurn * t.turn * turnMul * 1.5f;
+    s.stability = c.stability;
     s.power = c.power * REACTOR_PWR[rt] * t.power;
     s.powerUse = wPower + s.shieldPower;
     s.powerFactor = s.powerUse > s.power ? std::max(0.1f, (s.power - s.shieldPower) / std::max(0.01f, wPower)) : 1.0f;
@@ -173,10 +209,10 @@ void applyLivery(MechDesign& d, FactionId f) {
 }
 
 // ====================================================================== auto designs (for the opposition)
-MechDesign autoDesign(FactionId f, ChassisId cid, Rng& rng, int quality) {
+MechDesign autoDesign(FactionId f, ChassisId cid, SizeId size, Rng& rng, int quality) {
     MechDesign d;
-    const Chassis& c = chassis(cid);
-    d.faction = (int)f; d.chassis = (int)cid;
+    d.faction = (int)f; d.legType = (int)cid; d.size = (int)size;
+    const Chassis& c = chassisOf(d);
     applyLivery(d, f);
     static const char* names[FACTION_COUNT][6] = {
         {"Red Dragon","Iron Tide","Siberian Wolf","Steppe Hammer","Silk Road","Great Wall"},
@@ -232,7 +268,7 @@ MechDesign autoDesign(FactionId f, ChassisId cid, Rng& rng, int quality) {
 std::string designToJson(const MechDesign& d) {
     json j;
     j["game"] = "ProjectWalker"; j["version"] = 1;
-    j["name"] = d.name; j["faction"] = d.faction; j["chassis"] = d.chassis;
+    j["name"] = d.name; j["faction"] = d.faction; j["legType"] = d.legType; j["size"] = d.size;
     j["armorTier"] = d.armorTier; j["reactorTier"] = d.reactorTier; j["shieldTier"] = d.shieldTier; j["heatSinks"] = d.heatSinks;
     j["hullStyle"] = d.hullStyle; j["cockpit"] = d.cockpit; j["legStyle"] = d.legStyle;
     j["pattern"] = d.pattern; j["emblem"] = d.emblem; j["plating"] = d.plating; j["details"] = d.details;
@@ -251,7 +287,9 @@ bool designFromJson(const std::string& text, MechDesign& out) {
     MechDesign d;
     d.name = j.value("name", d.name);
     d.faction = std::clamp(j.value("faction", 0), 0, FACTION_COUNT - 1);
-    d.chassis = std::clamp(j.value("chassis", 0), 0, CHASSIS_COUNT - 1);
+    // older files had one "chassis" number for the leg layout, with the size tied to it
+    d.legType = std::clamp(j.value("legType", j.value("chassis", 2)), 0, CHASSIS_COUNT - 1);
+    d.size = std::clamp(j.value("size", defaultSize(d.legType)), 0, SIZE_COUNT - 1);
     d.armorTier = std::clamp(j.value("armorTier", 1), 0, 3);
     d.reactorTier = std::clamp(j.value("reactorTier", 1), 0, 2);
     d.shieldTier = std::clamp(j.value("shieldTier", 1), 0, 2);
@@ -268,7 +306,7 @@ bool designFromJson(const std::string& text, MechDesign& out) {
         for (auto& m : j["mounts"]) {
             Mount mm; mm.hardpoint = m.value("hardpoint", 0); mm.weapon = m.value("weapon", std::string());
             mm.group = m.value("group", 1);
-            if (mm.hardpoint >= 0 && mm.hardpoint < (int)chassis(d.chassis).hardpoints.size() && findWeapon(mm.weapon))
+            if (mm.hardpoint >= 0 && mm.hardpoint < (int)chassisOf(d).hardpoints.size() && findWeapon(mm.weapon))
                 d.mounts.push_back(mm);
         }
     out = d;

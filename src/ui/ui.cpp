@@ -137,21 +137,42 @@ static void drawCodex() {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Walkers")) {
-            if (ImGui::BeginTable("ch", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
-                const char* h[] = {"Class", "Legs", "Mass t", "Max load t", "Armour", "Speed m/s", "Hardpoints", "Notes"};
-                for (auto s : h) ImGui::TableSetupColumn(s);
+            ImGui::TextWrapped("Every walker is a leg layout and a size, in any combination. Size sets the tonnage, armour, reactor and "
+                               "hardpoints; the legs trade speed and agility against carrying capacity and a steady aim.");
+            title("Leg layouts (against four legs of the same size)");
+            if (ImGui::BeginTable("legs", 7, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
+                const char* h[] = {"Legs", "Load", "Speed", "Turning", "Steady aim", "Extra hardpoints", "Notes"};
+                for (auto s2 : h) ImGui::TableSetupColumn(s2);
                 ImGui::TableHeadersRow();
                 for (int i = 0; i < CHASSIS_COUNT; i++) {
-                    const Chassis& c = chassis(i);
+                    const LegType& L = legType(i);
                     ImGui::TableNextRow();
-                    ImGui::TableNextColumn(); ImGui::Text("%s", c.name);
-                    ImGui::TableNextColumn(); ImGui::Text("%d", c.legs);
+                    ImGui::TableNextColumn(); ImGui::Text("%s (%d)", L.name, L.legs);
+                    ImGui::TableNextColumn(); ImGui::Text("x%.2f", L.load);
+                    ImGui::TableNextColumn(); ImGui::Text("x%.2f", L.speed);
+                    ImGui::TableNextColumn(); ImGui::Text("x%.2f", L.turn);
+                    ImGui::TableNextColumn(); ImGui::Text("x%.2f", L.stability);
+                    ImGui::TableNextColumn(); ImGui::Text("%d", L.extraHardpoints);
+                    ImGui::TableNextColumn(); ImGui::TextWrapped("%s", L.desc);
+                }
+                ImGui::EndTable();
+            }
+            title("Sizes (as a quadruped)");
+            if (ImGui::BeginTable("sizes", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
+                const char* h[] = {"Size", "Mass t", "Max load t", "Armour", "Speed m/s", "Reactor MW", "Hardpoints", "Notes"};
+                for (auto s2 : h) ImGui::TableSetupColumn(s2);
+                ImGui::TableHeadersRow();
+                for (int i = 0; i < SIZE_COUNT; i++) {
+                    const Chassis& c = chassis((int)ChassisId::Quad, i);
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn(); ImGui::Text("%s", sizeClass(i).name);
                     ImGui::TableNextColumn(); ImGui::Text("%.0f", c.mass);
                     ImGui::TableNextColumn(); ImGui::Text("%.0f", c.maxMass);
                     ImGui::TableNextColumn(); ImGui::Text("%.0f", c.armor);
                     ImGui::TableNextColumn(); ImGui::Text("%.1f", c.speed);
+                    ImGui::TableNextColumn(); ImGui::Text("%.0f", c.power);
                     ImGui::TableNextColumn(); ImGui::Text("%d", (int)c.hardpoints.size());
-                    ImGui::TableNextColumn(); ImGui::TextWrapped("%s", c.role);
+                    ImGui::TableNextColumn(); ImGui::TextWrapped("%s", sizeClass(i).desc);
                 }
                 ImGui::EndTable();
             }
@@ -193,7 +214,7 @@ static const char* EMBLEMS[6] = {"None", "Star", "Crescent", "Hexagon", "Chevron
 static const char* DETAIL_NAMES[10] = {"Side skirts", "Shoulder armour", "Antennae", "Exhaust stacks", "Sensor mast", "Vent slats", "Toes", "Spikes", "Floodlights", "Cockpit cage"};
 
 static void clampDesignToFaction(MechDesign& d) {
-    const Chassis& c = chassis(d.chassis);
+    const Chassis& c = chassisOf(d);
     for (int i = (int)d.mounts.size() - 1; i >= 0; i--) {
         const WeaponDef* w = findWeapon(d.mounts[i].weapon);
         if (!w || d.mounts[i].hardpoint >= (int)c.hardpoints.size() || w->size > c.hardpoints[d.mounts[i].hardpoint].size || !weaponAllowed(*w, (FactionId)d.faction))
@@ -201,32 +222,48 @@ static void clampDesignToFaction(MechDesign& d) {
     }
 }
 
+static void frameChanged(MechDesign& d) { clampDesignToFaction(d); G.hVis = MechVis(); G.hDist = 0; }
 static void tabChassis(MechDesign& d) {
+    title("Legs");
     for (int i = 0; i < CHASSIS_COUNT; i++) {
-        const Chassis& c = chassis(i);
+        const LegType& L = legType(i);
         ImGui::PushID(i);
-        bool sel = d.chassis == i;
-        if (ImGui::Selectable("##c", sel, 0, ImVec2(0, 56))) { d.chassis = i; clampDesignToFaction(d); G.hVis = MechVis(); G.hDist = 0; }
-        ImVec2 p = ImGui::GetItemRectMin();
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        dl->AddText(ImVec2(p.x + 8, p.y + 4), IM_COL32(245, 190, 60, 255), c.name);
-        char buf[96]; snprintf(buf, sizeof buf, "%d legs   %.0f t   %d hardpoints", c.legs, c.mass, (int)c.hardpoints.size());
-        dl->AddText(ImVec2(p.x + 8, p.y + 22), IM_COL32(210, 210, 215, 255), buf);
-        dl->AddText(ImVec2(p.x + 8, p.y + 38), IM_COL32(140, 145, 155, 255), c.role);
+        char lab[48]; snprintf(lab, sizeof lab, "%d  %s", L.legs, L.name);
+        if (ImGui::Selectable(lab, d.legType == i, 0, ImVec2(118, 0))) { d.legType = i; frameChanged(d); }
+        ImGui::SameLine(130);
+        ImGui::TextDisabled("speed %.2f  load %.2f  aim %.2f", L.speed, L.load, L.stability);
         ImGui::PopID();
     }
+    ImGui::PushTextWrapPos(0); ImGui::TextDisabled("%s", legType(d.legType).desc); ImGui::PopTextWrapPos();
     ImGui::Spacing();
-    ImGui::TextWrapped("%s", chassis(d.chassis).desc);
+    title("Size");
+    for (int i = 0; i < SIZE_COUNT; i++) {
+        const Chassis& c = chassis(d.legType, i);
+        ImGui::PushID(100 + i);
+        if (ImGui::Selectable(sizeClass(i).name, d.size == i, 0, ImVec2(118, 0))) { d.size = i; frameChanged(d); }
+        ImGui::SameLine(130);
+        ImGui::TextDisabled("%.0f t   %d hardpoints", c.mass, (int)c.hardpoints.size());
+        ImGui::PopID();
+    }
+    ImGui::PushTextWrapPos(0); ImGui::TextDisabled("%s", sizeClass(d.size).desc); ImGui::PopTextWrapPos();
+    ImGui::Spacing();
+    const Chassis& c = chassisOf(d);
+    title(c.name.c_str());
+    ImGui::Text("Bare frame %.0f t, legs rated for %.0f t", c.mass, c.maxMass);
+    ImGui::Text("Top speed %.1f m/s   Turn %.0f deg/s", c.speed, c.turn);
+    ImGui::Text("Armour %.0f   Structure %.0f   Reactor %.0f MW", c.armor, c.structure, c.power);
+    ImGui::Text("%d hardpoints   Height %.1f m", (int)c.hardpoints.size(), c.height);
+    ImGui::TextDisabled("Changing the frame keeps the weapons that still fit.");
 }
 
 static void tabArms(MechDesign& d) {
-    const Chassis& c = chassis(d.chassis);
+    const Chassis& c = chassisOf(d);
     ImGui::TextDisabled("Pick a weapon for each hardpoint. A bigger slot takes a smaller gun. Group 1 fires on left click, group 2 on right click.");
     for (int i = 0; i < (int)c.hardpoints.size(); i++) {
         const Hardpoint& h = c.hardpoints[i];
         ImGui::PushID(i);
         ImGui::Separator();
-        ImGui::TextColored(AMBER, "%s", h.label); ImGui::SameLine(); ImGui::TextDisabled("[%s slot]", SIZE_TAG[h.size]);
+        ImGui::TextColored(AMBER, "%s", h.label.c_str()); ImGui::SameLine(); ImGui::TextDisabled("[%s slot]", SIZE_TAG[h.size]);
         const WeaponDef* cur = mountWeapon(d, i);
         ImGui::SetNextItemWidth(-60);
         if (ImGui::BeginCombo("##w", cur ? cur->name : "(empty)")) {
@@ -312,9 +349,9 @@ static void tabFiles(MechDesign& d) {
 
 static void statsPanel(const MechDesign& d) {
     MechStats s = computeStats(d);
-    const Chassis& c = chassis(d.chassis); const Faction& f = faction(d.faction);
+    const Chassis& c = chassisOf(d); const Faction& f = faction(d.faction);
     ImGui::TextColored(AMBER, "%s", d.name.c_str());
-    ImGui::TextDisabled("%s  /  %s", c.name, f.shortName);
+    ImGui::TextDisabled("%s  /  %s", c.name.c_str(), f.shortName);
     ImGui::Separator();
     char t[64];
     snprintf(t, sizeof t, "%.0f / %.0f t", s.mass, s.maxMass);
@@ -336,7 +373,7 @@ static void statsPanel(const MechDesign& d) {
     snprintf(t, sizeof t, "%.0f / %.0f per s", s.heatPerSec, s.cooling);
     bar("Heat", s.cooling > 0 ? s.heatPerSec / (s.cooling * 2.0f) : 1, t, s.heatPerSec > s.cooling ? ImVec4(0.95f, 0.45f, 0.15f, 1) : ImVec4(0.4f, 0.75f, 0.9f, 1));
     ImGui::Spacing();
-    ImGui::Text("Alpha strike %.0f   Turn %.0f deg/s", s.alpha, s.turn);
+    ImGui::Text("Alpha strike %.0f   Turn %.0f deg/s   Aim x%.2f", s.alpha, s.turn, s.stability);
     ImGui::Text("Requisition cost  %.0fk", s.cost);
     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.45f, 0.35f, 1)); for (auto& w : s.warnings) ImGui::TextWrapped("! %s", w.c_str()); ImGui::PopStyleColor();
     ImGui::Separator();
@@ -355,7 +392,7 @@ static void drawHangar() {
     ImGui::Begin("##top", nullptr, CLEAR);
     ImGui::SetCursorPos(ImVec2(12, 8));
     if (ImGui::Button("< Menu")) G.mode = Mode::Menu;
-    ImGui::SameLine(); ImGui::SetNextItemWidth(230);
+    ImGui::SameLine(); ImGui::SetNextItemWidth(290);
     if (ImGui::BeginCombo("##fac", faction(d.faction).name)) {
         for (int i = 0; i < FACTION_COUNT; i++) if (ImGui::Selectable(faction(i).name, d.faction == i)) { d.faction = i; clampDesignToFaction(d); applyLivery(d, (FactionId)i); }
         ImGui::EndCombo();
@@ -447,7 +484,7 @@ static void drawHud() {
     // enemy markers and names over the top of them
     for (auto& m : B.mechs) {
         if (!m.alive || m.team == 0) continue;
-        const Chassis& c = chassis(m.design.chassis);
+        const Chassis& c = chassisOf(m.design);
         Vector2 sp = GetWorldToScreen({m.x, c.height + 2.0f, m.z}, G.cam);
         Vector3 rel = {m.x - G.cam.position.x, 0, m.z - G.cam.position.z};
         Vector3 fwd = {G.cam.target.x - G.cam.position.x, 0, G.cam.target.z - G.cam.position.z};

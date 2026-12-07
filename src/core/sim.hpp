@@ -71,7 +71,7 @@ struct BattleConfig {
     int enemyCount = 3;     // for a baseline-cost faction; cheaper factions field more (see fieldedCount)
     bool budget = true;     // scale the enemy count by faction cost
     int difficulty = 1;     // 0 easy, 1 normal, 2 hard
-    int enemyChassis = -1;  // -1: a mix; else every enemy uses this chassis
+    int enemyLegs = -1, enemySize = -1;   // -1: a mix; else every enemy uses this leg layout / size
     int seed = 1;
     float arena = 260;      // half-width, metres
 };

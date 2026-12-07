@@ -8,11 +8,11 @@
 #include "ui.hpp"
 
 // Command line (for screenshots and tests):
-//   --shot out.png --frames N --scene menu|pick|hangar|battle --faction F --chassis C --enemy F --seed S --size WxH
+//   --shot out.png --frames N --scene menu|pick|hangar|battle --faction F --legs L --size S --enemy F --seed S --window WxH
 //   --demo   the player's mech fights by AI
 int main(int argc, char** argv) {
     const char* shot = nullptr; int frames = 0; const char* scene = "menu";
-    int fac = 0, ch = -1, enemy = 1, seed = 3, W = 1440, H = 810, tabArg = 0, count = 3;
+    int fac = 0, ch = -1, sz = -1, enemy = 1, seed = 3, W = 1440, H = 810, tabArg = 0, count = 3;
     bool demo = false;
     for (int i = 1; i < argc; i++) {
         auto is = [&](const char* s) { return !strcmp(argv[i], s) && i + 1 < argc; };
@@ -20,12 +20,13 @@ int main(int argc, char** argv) {
         else if (is("--frames")) frames = atoi(argv[++i]);
         else if (is("--scene")) scene = argv[++i];
         else if (is("--faction")) fac = atoi(argv[++i]);
-        else if (is("--chassis")) ch = atoi(argv[++i]);
+        else if (is("--chassis") || is("--legs")) ch = atoi(argv[++i]);
+        else if (is("--size")) sz = atoi(argv[++i]);
         else if (is("--enemy")) enemy = atoi(argv[++i]);
         else if (is("--seed")) seed = atoi(argv[++i]);
         else if (is("--count")) count = atoi(argv[++i]);
         else if (is("--tab")) tabArg = atoi(argv[++i]);
-        else if (is("--size")) sscanf(argv[++i], "%dx%d", &W, &H);
+        else if (is("--window")) sscanf(argv[++i], "%dx%d", &W, &H);
         else if (!strcmp(argv[i], "--demo")) demo = true;
     }
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
@@ -43,9 +44,11 @@ int main(int argc, char** argv) {
     else if (!strcmp(scene, "codex")) G.mode = Mode::Codex;
     else if (!strcmp(scene, "hangar") || !strcmp(scene, "battle") || !strcmp(scene, "setup")) {
         G.enterHangar(fac);
-        if (ch >= 0) { G.design.chassis = ch; G.design.mounts.clear(); }
-        if (ch >= 0) {   // fill the new chassis with something sensible
-            Rng r(11); MechDesign d = autoDesign((FactionId)fac, (ChassisId)ch, r, 1);
+        if (ch >= 0 || sz >= 0) {   // fill the new frame with something sensible
+            if (ch < 0) ch = G.design.legType;
+            if (sz < 0) sz = defaultSize(ch);
+            G.design.legType = ch; G.design.size = sz; G.design.mounts.clear();
+            Rng r(11); MechDesign d = autoDesign((FactionId)fac, (ChassisId)ch, (SizeId)sz, r, 1);
             G.design.mounts = d.mounts; G.design.hullStyle = d.hullStyle; G.design.cockpit = d.cockpit; G.design.legStyle = d.legStyle;
             G.design.details = d.details; G.design.plating = d.plating; G.design.pattern = d.pattern; G.design.emblem = d.emblem; G.design.number = d.number;
         }

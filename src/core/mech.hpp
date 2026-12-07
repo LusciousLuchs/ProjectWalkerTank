@@ -4,26 +4,44 @@
 #include "factions.hpp"
 #include "rng.hpp"
 
-// ---------------------------------------------------------------- chassis (the five walker classes)
-enum class ChassisId { Biped = 0, Tripod, Quad, Hexapod, Octopod, COUNT };
+// ---------------------------------------------------------------- frames: leg layout x size
+// A walker's frame is two separate choices: how many legs (2, 3, 4, 6, 8) and how big (light .. super-heavy).
+// Size sets the tonnage, armour, reactor and hardpoints; legs trade speed and agility against carrying capacity
+// and how steady a gun platform the mech is. Any combination is allowed: a super-heavy biped, a light octopod.
+enum class ChassisId { Biped = 0, Tripod, Quad, Hexapod, Octopod, COUNT };   // leg layouts
 constexpr int CHASSIS_COUNT = (int)ChassisId::COUNT;
+enum class SizeId { Light = 0, Medium, Heavy, SuperHeavy, COUNT };
+constexpr int SIZE_COUNT = (int)SizeId::COUNT;
 
 struct Hardpoint {
-    const char* label;
-    float x, y, z;   // hull-local metres: x right, y up, z forward, from the hull centre
+    std::string label;
+    float x, y, z;   // hull-local metres: x is the mech's left, y up, z forward, from the hull centre
     int size;        // 0 small, 1 medium, 2 large: the biggest weapon that fits
 };
 
+struct LegType {
+    const char* name; const char* desc;
+    int legs;
+    float load, speed, turn, stability, mass, cost;   // multipliers against a quadruped of the same size
+    float hullL, hullH, height;                       // body proportions
+    int extraHardpoints;
+};
+struct SizeClass {
+    const char* name; const char* desc;
+    float hullW, hullH, hullL, hullY, legLen, stride, radius;
+    float mass, maxMass, armorMass, armor, structure, speed, turn, torsoTurn, power, cooling, cost;
+};
+const LegType& legType(int i);
+const SizeClass& sizeClass(int i);
+
+// The resolved frame: everything the rest of the game needs to know.
 struct Chassis {
-    ChassisId id;
-    const char* name;
-    const char* role;
-    const char* desc;
+    int legType, size;
+    std::string name;            // e.g. "Heavy Biped"
     int legs;
     float hullW, hullH, hullL;   // hull box, metres
     float hullY;                 // hull centre height above the ground, standing
     float legLen;                // hip to foot, total
-    float hipRadius;             // legs attach on this ring under the hull
     float stride;                // metres a foot moves per step
     float radius;                // collision radius
     float height;                // total height (hit volume)
@@ -35,13 +53,16 @@ struct Chassis {
     float speed;                 // m/s at rated load
     float turn;                  // deg/s, legs
     float torsoTurn;             // deg/s, torso
+    float stability;             // steadiness as a gun platform: divides weapon spread
     float power;                 // reactor output, MW, standard reactor
     float cooling;               // base heat dissipation / s
     float cost;                  // requisition, thousands
     std::vector<Hardpoint> hardpoints;
 };
-const Chassis& chassis(ChassisId id);
-const Chassis& chassis(int id);
+const Chassis& chassis(int legType, int size);
+struct MechDesign;
+const Chassis& chassisOf(const MechDesign& d);
+int defaultSize(int legType);    // the size a leg layout came in before sizes were separate (old save files)
 
 // ---------------------------------------------------------------- weapons
 enum class FireKind { Bullet = 0, Beam, Rail, Rocket, Missile, Artillery };
@@ -84,7 +105,8 @@ struct Mount { int hardpoint = 0; std::string weapon; int group = 1; };   // gro
 struct MechDesign {
     std::string name = "Unnamed";
     int faction = 0;
-    int chassis = 0;
+    int legType = 2;          // ChassisId: 2, 3, 4, 6 or 8 legs
+    int size = 1;             // SizeId: light, medium, heavy, super-heavy
     // build
     int armorTier = 1;        // 0 light, 1 standard, 2 heavy, 3 bulwark
     int reactorTier = 1;      // 0 compact, 1 standard, 2 overdriven
@@ -108,7 +130,7 @@ struct MechStats {
     float armor = 0, structure = 0;
     float shield = 0, shieldRegen = 0, shieldDelay = 3;   // points, points/s, seconds without hits before it recharges
     float shieldPower = 0;
-    float speed = 0, turn = 0, torsoTurn = 0;
+    float speed = 0, turn = 0, torsoTurn = 0, stability = 1;
     float power = 0, powerUse = 0, powerFactor = 1;
     float heatCap = 0, cooling = 0, heatPerSec = 0;
     float dps = 0, alpha = 0, avgRange = 0, maxRange = 0;
@@ -121,7 +143,7 @@ MechStats computeStats(const MechDesign& d);
 const WeaponDef* mountWeapon(const MechDesign& d, int hardpoint);   // nullptr if empty
 void setMount(MechDesign& d, int hardpoint, const std::string& weaponId);   // "" clears
 void applyLivery(MechDesign& d, FactionId f);                       // default colours of a faction
-MechDesign autoDesign(FactionId f, ChassisId c, Rng& rng, int quality /*0..2*/);
+MechDesign autoDesign(FactionId f, ChassisId legs, SizeId size, Rng& rng, int quality /*0..2*/);
 
 // saving
 std::string designToJson(const MechDesign& d);

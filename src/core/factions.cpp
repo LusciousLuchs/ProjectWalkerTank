@@ -14,8 +14,9 @@ static TechProfile brusselsPact() {
     t.orbital = true; t.airSupport = true; return t;
 }
 static TechProfile sankofa() {
-    TechProfile t; t.armor = 1.35f; t.shield = 0.50f; t.cannon = 1.0f; t.energy = 0.75f; t.missile = 1.40f;
-    t.power = 0.90f; t.speed = 1.12f; t.turn = 1.05f; t.accuracy = 0.95f; t.cost = 0.75f; t.regen = 0.006f; return t;
+    // the lowest technology of the five, and by far the cheapest: they win by numbers
+    TechProfile t; t.armor = 1.30f; t.shield = 0.45f; t.cannon = 0.95f; t.energy = 0.70f; t.missile = 1.40f;
+    t.power = 0.82f; t.speed = 1.10f; t.turn = 1.05f; t.cooling = 0.95f; t.accuracy = 0.90f; t.cost = 0.62f; t.regen = 0.006f; return t;
 }
 static TechProfile granColombia() {
     TechProfile t; t.armor = 0.80f; t.shield = 0.65f; t.cannon = 1.35f; t.energy = 1.40f; t.missile = 0.95f;
@@ -67,9 +68,10 @@ static const Faction TABLE[FACTION_COUNT] = {
         "what was taken. Not formally part of the Tianxia Compact, but "
         "aligned with it. Their engineers are the best improvisers alive: walkers are plated in thick salvaged armour, "
         "carry the strongest missile racks on the field, and are patched up mid-battle by field crews.",
-        "Heavy armour. The strongest missiles and rockets. Fast. Cheapest to field. Field repairs slowly rebuild armour.",
-        "Weak shields. Weak energy weapons. Modest reactors.",
-        6, sankofa(),
+        "By far the cheapest walkers: they field the most for the same budget. Heavy armour. The strongest missiles and rockets. "
+        "Fast. Field repairs slowly rebuild armour.",
+        "The least advanced technology of the five: weak shields, weak energy weapons, the weakest reactors and fire control.",
+        5, sankofa(),
         {0.18f, 0.50f, 0.22f}, {0.90f, 0.72f, 0.12f}, {0.80f, 0.15f, 0.12f}, "kudu_scatter"
     },
     {

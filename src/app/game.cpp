@@ -10,7 +10,7 @@ Game G;
 namespace fs = std::filesystem;
 
 MechDesign starterDesign(int f) {
-    MechDesign d; d.faction = f; d.chassis = (int)ChassisId::Tripod;
+    MechDesign d; d.faction = f; d.legType = (int)ChassisId::Tripod; d.size = (int)SizeId::Light;
     d.name = "Prototype"; applyLivery(d, (FactionId)f);
     setMount(d, 0, "ac40"); setMount(d, 1, "ac40"); setMount(d, 2, "mrack"); setMount(d, 3, "pulse");
     for (auto& m : d.mounts) if (m.hardpoint == 2) m.group = 2;
@@ -70,7 +70,7 @@ V3 Game::aimPoint(bool& hitEnemy) {
     float best = 1e9f; hitEnemy = false;
     for (auto& m : battle.mechs) {
         if (!m.alive || m.team == 0) continue;
-        const Chassis& c = chassis(m.design.chassis);
+        const Chassis& c = chassisOf(m.design);
         V3 ctr{m.x, c.height * 0.5f, m.z}; float rad = std::max(c.radius, c.height * 0.45f);
         V3 oc = o - ctr; float b = oc.x * d.x + oc.y * d.y + oc.z * d.z, cc = oc.x * oc.x + oc.y * oc.y + oc.z * oc.z - rad * rad;
         float disc = b * b - cc;
@@ -82,7 +82,7 @@ V3 Game::aimPoint(bool& hitEnemy) {
     if (hitEnemy) { // aim at the centre of mass of that enemy
         Mech* tgt = nullptr; float bd = 1e9f;
         for (auto& m : battle.mechs) if (m.alive && m.team == 1) { float dd = std::hypot(m.x - p.x, m.z - p.z); if (dd < bd) { bd = dd; tgt = &m; } }
-        if (tgt) p = {tgt->x, chassis(tgt->design.chassis).hullY, tgt->z};
+        if (tgt) p = {tgt->x, chassisOf(tgt->design).hullY, tgt->z};
     }
     return p;
 }
@@ -151,7 +151,7 @@ void Game::update(float dt) {
     time += dt;
     screenW = GetScreenWidth(); screenH = GetScreenHeight();
     if (mode == Mode::Hangar) {
-        const Chassis& c = chassis(design.chassis);
+        const Chassis& c = chassisOf(design);
         if (hDist <= 0 || firstFrame) { hDist = c.height * 3.0f + 6; firstFrame = false; }
         hDist = std::clamp(hDist, c.height * 1.2f, c.height * 6.0f);
     }
@@ -248,7 +248,7 @@ static MechPose poseOf(const Mech& m, float t) {
 
 void Game::draw3D() {
     if (mode == Mode::Hangar || mode == Mode::Setup || mode == Mode::Menu || mode == Mode::Pick || mode == Mode::Codex) {
-        const Chassis& c = chassis(design.chassis);
+        const Chassis& c = chassisOf(design);
         if (hDist <= 0) hDist = c.height * 3.0f + 6;
         float dt = GetFrameTime();
         if (autoRotate && mode == Mode::Hangar && !IsMouseButtonDown(MOUSE_BUTTON_LEFT)) hYaw += dt * 0.25f;
@@ -283,7 +283,7 @@ void Game::draw3D() {
     }
     // ---- battle
     Mech* pl = battle.player();
-    const Chassis& pc = chassis(pl->design.chassis);
+    const Chassis& pc = chassisOf(pl->design);
     float dist = pc.height * 1.9f + 12;
     float sy = std::sin(camYaw), cy = std::cos(camYaw), sp = std::sin(camPitch), cp = std::cos(camPitch);
     V3 dir = {sy * cp, -sp, cy * cp};
@@ -321,14 +321,14 @@ void Game::draw3D() {
     // shadows
     for (auto& m : battle.mechs) {
         if (!m.alive) continue;
-        const Chassis& c = chassis(m.design.chassis);
+        const Chassis& c = chassisOf(m.design);
         g3::reset(); g3::translate(m.x, 0.05f, m.z); g3::setAlpha(0.35f); g3::setEmissive(true);
         g3::frustum(c.radius * 1.5f, c.radius * 1.5f, 0.02f, 18, {0.04f, 0.04f, 0.04f}); g3::setEmissive(false); g3::setAlpha(1);
     }
     for (size_t i = 0; i < battle.mechs.size(); i++) {
         Mech& m = battle.mechs[i];
         MechPose p = poseOf(m, time);
-        std::vector<bool> dead(chassis(m.design.chassis).hardpoints.size(), false);
+        std::vector<bool> dead(chassisOf(m.design).hardpoints.size(), false);
         for (auto& w : m.weapons) if (w.destroyed && w.hardpoint < (int)dead.size()) dead[w.hardpoint] = true;
         p.hpDestroyed = &dead;
         g3::reset();
@@ -363,7 +363,7 @@ void Game::draw3D() {
     // shield shimmer on a hit
     for (auto& m : battle.mechs) {
         if (!m.alive || m.shieldFlash <= 0 || m.shieldMax <= 0) continue;
-        const Chassis& c = chassis(m.design.chassis);
+        const Chassis& c = chassisOf(m.design);
         float k = m.shieldFlash / 0.25f * (0.4f + 0.6f * m.shield / m.shieldMax);
         g3::reset(); g3::setEmissive(true); g3::translate(m.x, c.height * 0.5f, m.z);
         g3::ellipsoid(c.radius * 1.25f, c.height * 0.62f, c.radius * 1.35f, 6, 12, {0.10f * k, 0.35f * k, 0.55f * k});

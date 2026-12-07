@@ -33,7 +33,7 @@ static void hipRest(const Chassis& c, const MechPose& p, const LegSlot& L, V3& h
 }
 
 void updateGait(MechVis& v, const MechDesign& d, const MechPose& p, float dt) {
-    const Chassis& c = chassis(d.chassis);
+    const Chassis& c = chassisOf(d);
     auto lay = legLayout(c.legs);
     if (!v.init || v.feet.size() != lay.size()) {
         v.feet.assign(lay.size(), Foot());
@@ -176,7 +176,7 @@ static const unsigned short FONT[10] = {0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 
 
 // ---------------------------------------------------------------- the mech
 void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
-    const Chassis& c = chassis(d.chassis);
+    const Chassis& c = chassisOf(d);
     float wreck = p.wreck ? 0.22f : 1.0f;
     float fl = p.flash > 0 ? std::min(1.0f, p.flash * 6.0f) * 0.7f : 0.0f;
     auto K = [&](Col col) { col = mulc(col, wreck); return mixc(col, {1, 1, 1}, fl); };
