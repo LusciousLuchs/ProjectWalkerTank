@@ -6,13 +6,13 @@
 // plus a few traits that change how a faction fights. Balance lives here, in one table.
 //
 // The owner's brief (to do list, Dec 2026):
-//   NATO (the Brussels Pact) and the Eastern Coalition: strong shields, weak armour, strong missiles.
+//   NATO (the Brussels Pact) and the Tianxia Compact (formerly "Eastern Coalition"): strong shields, weak armour, strong missiles.
 //     The Pact: middle-of-the-road cannons, plus orbital weaponry and air support.
-//     Coalition: stronger cannons, and railguns (only they build them).
+//     Tianxia: stronger cannons, and railguns (only they build them).
 //   South America (the Confederación de Gran Colombia): strong cannons and energy weapons, weak armour and shields. The glass cannon.
 //   Africa (Union) and the Middle East (Tahaluf): strong armour, weak shields, weak energy weapons,
 //     the strongest missiles.
-enum class FactionId { Coalition = 0, Tahaluf, Pact, Union, GranColombia, COUNT };
+enum class FactionId { Tianxia = 0, Tahaluf, Pact, Union, GranColombia, COUNT };
 constexpr int FACTION_COUNT = (int)FactionId::COUNT;
 
 struct TechProfile {

@@ -1,6 +1,6 @@
 #include "factions.hpp"
 
-static TechProfile coalition() {
+static TechProfile tianxia() {
     TechProfile t; t.armor = 0.80f; t.shield = 1.30f; t.cannon = 1.15f; t.energy = 1.0f; t.missile = 1.15f;
     t.power = 1.15f; t.speed = 0.98f; t.turn = 0.95f; t.accuracy = 1.0f; t.cost = 0.95f; return t;
 }
@@ -24,15 +24,15 @@ static TechProfile granColombia() {
 
 static const Faction TABLE[FACTION_COUNT] = {
     {
-        FactionId::Coalition, "The Eastern Coalition", "Coalition",
+        FactionId::Tianxia, "The Tianxia Compact", "Tianxia",
         "One banner from the Pacific to the Caspian.",
         "The Asian states, folded under the Chinese banner, now stand shoulder to shoulder with North Korea, Mongolia, "
-        "Russia and Iran. Their combined industry is the largest on Earth and their walker factories never go dark. "
-        "Coalition doctrine is mass, reach and relentless production. A rail-armed Coalition column advances like a "
+        "Russia and Iran. Beijing calls the order it has built Tianxia: all under heaven. Their combined industry is the largest on Earth and their walker factories never go dark. "
+        "Tianxia doctrine is mass, reach and relentless production. A rail-armed Tianxia column advances like a "
         "weather front behind a wall of shields.",
         "Strong shields. The hardest-hitting cannons. The only railguns in the world. Strong missiles. Best reactors.",
         "Thin armour once the shields fall.",
-        10, coalition(),
+        10, tianxia(),
         {0.62f, 0.14f, 0.12f}, {0.20f, 0.20f, 0.22f}, {0.95f, 0.78f, 0.20f}, "dragon_rail"
     },
     {
@@ -63,7 +63,7 @@ static const Faction TABLE[FACTION_COUNT] = {
     {
         FactionId::Union, "The African Union", "Union",
         "A continent that decided to stop being someone's backyard.",
-        "The nations of Africa, united against Western imperialism. Not formally part of the Eastern Coalition, but "
+        "The nations of Africa, united against Western imperialism. Not formally part of the Tianxia Compact, but "
         "aligned with it. Their engineers are the best improvisers alive: walkers are plated in thick salvaged armour, "
         "carry the strongest missile racks on the field, and are patched up mid-battle by field crews.",
         "Heavy armour. The strongest missiles and rockets. Fast. Cheapest to field. Field repairs slowly rebuild armour.",

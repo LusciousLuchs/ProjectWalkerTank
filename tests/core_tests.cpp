@@ -48,7 +48,7 @@ int main() {
     }
     // battle: two AI-like sides settle; deterministic with the same seed
     for (int run = 0; run < 2; run++) {
-        BattleConfig cfg; cfg.player = sample(FactionId::Coalition, ChassisId::Hexapod, "hac"); cfg.enemyFaction = 2; cfg.enemyCount = 3; cfg.seed = 7;
+        BattleConfig cfg; cfg.player = sample(FactionId::Tianxia, ChassisId::Hexapod, "hac"); cfg.enemyFaction = 2; cfg.enemyCount = 3; cfg.seed = 7;
         Battle b2; b2.init(cfg);
         PlayerInput in; in.hasAim = false;
         int steps = 0;
@@ -64,16 +64,16 @@ int main() {
         static float t0; if (run == 0) t0 = b2.time; else CHECK(std::fabs(t0 - b2.time) < 1e-3f, "deterministic");
     }
     // Tahaluf wrecks hurt neighbours
-    { BattleConfig cfg; cfg.player = sample(FactionId::Coalition, ChassisId::Quad, "ac40"); cfg.enemyFaction = 1; cfg.enemyCount = 2; Battle bb; bb.init(cfg);
+    { BattleConfig cfg; cfg.player = sample(FactionId::Tianxia, ChassisId::Quad, "ac40"); cfg.enemyFaction = 1; cfg.enemyCount = 2; Battle bb; bb.init(cfg);
       CHECK(faction(1).tech.deathBlast > 0 && faction(0).tech.deathBlast == 0, "death blast is Tahaluf"); }
     // the owner's faction brief
-    CHECK(findWeapon("rail")->exclusive == (int)FactionId::Coalition, "railguns are Coalition only");
+    CHECK(findWeapon("rail")->exclusive == (int)FactionId::Tianxia, "railguns are Tianxia only");
     CHECK(faction(FactionId::Pact).tech.orbital && faction(FactionId::Pact).tech.airSupport, "NATO has orbital and air support");
     for (int f = 0; f < FACTION_COUNT; f++) if (f != (int)FactionId::Pact) CHECK(!faction(f).tech.orbital && !faction(f).tech.airSupport, "only NATO calls support");
-    { auto& co = faction(FactionId::Pact).tech; auto& ec = faction(FactionId::Coalition).tech; auto& bo = faction(FactionId::GranColombia).tech;
+    { auto& co = faction(FactionId::Pact).tech; auto& ec = faction(FactionId::Tianxia).tech; auto& bo = faction(FactionId::GranColombia).tech;
       auto& au = faction(FactionId::Union).tech; auto& ta = faction(FactionId::Tahaluf).tech;
-      CHECK(co.shield > 1 && ec.shield > 1 && co.armor < 1 && ec.armor < 1 && co.missile > 1 && ec.missile > 1, "NATO/Coalition: shields up, armour down, missiles up");
-      CHECK(ec.cannon > co.cannon && co.cannon == 1.0f, "Coalition cannons beat NATO's middle-of-the-road ones");
+      CHECK(co.shield > 1 && ec.shield > 1 && co.armor < 1 && ec.armor < 1 && co.missile > 1 && ec.missile > 1, "NATO/Tianxia: shields up, armour down, missiles up");
+      CHECK(ec.cannon > co.cannon && co.cannon == 1.0f, "Tianxia cannons beat NATO's middle-of-the-road ones");
       CHECK(bo.cannon > ec.cannon && bo.energy > 1.2f && bo.armor < 1 && bo.shield < 1, "Bolivar glass cannon");
       CHECK(au.armor > 1.2f && ta.armor > 1.2f && au.shield < 1 && ta.shield < 1 && au.energy < 1 && ta.energy < 1, "Africa/Middle East: armour up, shields and energy down");
       for (int f = 0; f < FACTION_COUNT; f++) CHECK(faction(f).tech.missile <= au.missile && faction(f).tech.missile <= ta.missile, "Africa/Middle East strongest missiles"); }

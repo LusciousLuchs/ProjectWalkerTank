@@ -25,7 +25,7 @@ In the workshop, drag with the left mouse button to orbit the mech and use the w
 ## What is in the prototype
 
 - **Five factions**, each with its own technology profile, livery, signature weapon and lore (see the Codex in-game):
-  - **The Eastern Coalition**: the Asian states under the Chinese banner, with North Korea, Mongolia, Russia and Iran.
+  - **The Tianxia Compact** ("all under heaven"): the Asian states under the Chinese banner, with North Korea, Mongolia, Russia and Iran.
     Strong shields, weak armour, strong missiles, the strongest cannons, and the only railguns in the world.
   - **The Brussels Pact** (what is left of NATO, run from its old headquarters in Brussels): strong shields,
     weak armour, strong missiles, middle-of-the-road cannons, plus **orbital strikes** and **air support**.

@@ -16,6 +16,7 @@ See README.md for the feature list, controls, build commands and source layout.
 - Walker classes: 2 legs small, 3 legs, 4 legs medium, 6 legs heavy, 8 legs super heavy.
 - "The Old Alliance" is named **The Brussels Pact** (the owner's choice; "Pact" in the HUD). It was "The Atlantic Concord" as a working name before that.
 - South America is the **Confederación de Gran Colombia** (the owner's choice; "Gran Colombia" in the HUD), formerly "The Bolivarian Confederation".
+- The Chinese-led bloc is **The Tianxia Compact** (the owner's choice; "Tianxia" in the HUD), formerly "The Eastern Coalition".
 
 ## Technical notes
 - Coordinates: y up, yaw 0 faces +z, positive yaw turns toward +x. A mech's local +x is its LEFT (hardpoint labels
