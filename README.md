@@ -37,7 +37,7 @@ and the research costs are placeholders: the workbook leaves them open.
     shield generators across four tiers. The enemy's technology keeps pace with yours. Saves go in
     Documents/OAB Foundry/Project Walker/Campaigns (one per faction).
   - **Sandbox:** every frame and every weapon, any mix, any faction. Choose the enemy, a second enemy for a three-way
-    battle, gunships and the hold objective.
+    battle, tanks, infantry, stealth helicopters and stealth fighters, and the hold objective.
 - **Six factions, all hostile to one another** (see the Codex in-game). Each has its own equipment and a battle trait:
   - **The Tianxia Compact** (China, North Korea, Mongolia, Russia): electronic warfare. They only show on enemy sensors
     within 160 m or just after they fire, and missiles aimed at them steer badly. 125 mm cannons.
@@ -59,13 +59,22 @@ and the research costs are placeholders: the workbook leaves them open.
 - **Equipment by tier:** tier 1 for everyone: machine guns, autocannons, unguided rockets, ATGMs, a SAM launcher
   (shoots down aircraft), grenade launchers and a melee ram. Tier 2: tank cannons and mortars. Tier 3: lasers
   (everyone but Gran Colombia), railguns (Gran Colombia only), artillery. Tier 4: the factions' advanced weapons.
+- **Anti-air gets better with each tier** (all factions): SAM launcher (T1, aircraft often beat it with flares), 35 mm
+  flak cannon (T2, bursts near aircraft, needs no lock), advanced SAM (T3, seeker sees stealth aircraft at 250 m and is
+  harder to decoy) and the long-range SAM battery (T4, 900 m, sees stealth at 500 m, rarely decoyed).
+  `walker_balance aa` measures each against one helicopter and one jet.
 - **The workshop**: a weapon on each hardpoint (small / medium / large slots; a bigger slot takes a smaller gun) in two
   fire groups; armour tier, reactor, shield generator, heat sinks; hull shape, cockpit, leg style, armour plating, ten
   detail parts, three paint colours, five patterns, emblems and a hull number. Live stats with warnings. In the
   campaign it only offers what you have researched. Designs save as JSON in Documents/OAB Foundry/Project Walker/Designs.
 - **Battles:** destroy the enemy; hold the ground (90 seconds in the zone in the middle with no enemy in it); or a
-  three-way battle where two enemies fight you and each other. Enemy gunships (NPC aircraft) circle and strafe; SAMs
-  and guns bring them down. Sensors: you only see enemies within 320 m (the radar and the markers).
+  three-way battle where two enemies fight you and each other.
+- **Support units** (enemy NPCs; only walkers are player-controlled, and victory counts enemy walkers): older main
+  battle tanks (heavy armour, a slow-turning 900 m/s gun), infantry squads (rifles; every other squad has an ATGM team;
+  a walker crushes them underfoot), stealth helicopters (stand off at 300 m and fire ATGM pairs) and stealth fighters
+  (fast attack runs with missile pairs). Stealth aircraft show on sensors only close in (helicopter 150 m, fighter
+  110 m) or for 3 s after they fire. Campaign operations bring more of them front by front: tanks and infantry from the
+  start, helicopters from the second front, fighters from the second half. Sensors: you only see enemies within 320 m (the radar and the markers).
 - **Combat**: shields soak damage first and recharge out of fire (lasers strip them fast, bullets and railguns glance off);
   directional armour (hits from behind hurt more); structure damage knocks out weapons and slows the walker; heat and
   overheating; reactor power limits fire rate; AI walkers keep their preferred range, strafe, use cover, lead their
@@ -104,7 +113,7 @@ src/core/   the game with no graphics. The tests use this layer alone.
   factions.*  the six powers: traits, theatres, lore, liveries (technology multipliers all neutral for now)
   mech.*      frames (leg layouts x sizes), weapons (tiers, who builds them), designs, stats, enemy designs, JSON
   campaign.*  research tree, operations, the player's campaign and its save file
-  sim.*       the battle: movement, sensors, shields and armour, projectiles, fires, gunships, objectives, AI
+  sim.*       the battle: movement, sensors, shields and armour, projectiles, fires, support units (tanks, infantry, aircraft), objectives, AI
 src/app/    raylib
   draw3d.*    flat-shaded low-poly primitives with a transform stack
   mechgfx.*   building a mech from its design; the walking gait and leg IK

@@ -93,7 +93,12 @@ std::vector<Operation> operations(FactionId f) {
         o.tier = i / 3 + 1;
         o.theater = me.theaters[i / 3];
         o.enemy = RIVALS[(int)f][p.r]; o.enemy2 = p.r2 >= 0 ? RIVALS[(int)f][p.r2] : -1;
-        o.count = p.n; o.count2 = p.n2; o.gunships = p.air; o.difficulty = p.diff; o.objective = p.o;
+        o.count = p.n; o.count2 = p.n2; o.difficulty = p.diff; o.objective = p.o;
+        // support units: older tanks and infantry from the start, stealth helicopters from the second front, stealth
+        // fighters from the second front's end; the further in, the more of them (placeholders)
+        static const int TANKS[12] = {1, 2, 2, 2, 2, 3, 2, 3, 3, 3, 3, 4}, INF[12] = {2, 2, 3, 3, 2, 3, 3, 3, 4, 3, 4, 4},
+                         HELI[12] = {0, 0, 1, 0, 1, 1, 1, 1, 2, 2, 1, 2}, JET[12] = {0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 2, 2};
+        o.tanks = TANKS[i]; o.infantry = INF[i]; o.helis = HELI[i] + (p.air > 0 && HELI[i] == 0 ? 1 : 0); o.jets = JET[i];
         o.reward = 4 + i;
         const char* e = faction(o.enemy).name;
         switch (p.o) {
@@ -102,7 +107,8 @@ std::vector<Operation> operations(FactionId f) {
             case Objective::ThreeWay: o.brief = o.theater + ": " + e + " and " + faction(o.enemy2).name +
                                                 " are fighting over the sector. Nobody here is a friend: destroy them both."; break;
         }
-        if (o.gunships) o.brief += " Enemy gunships are in the air: bring anti-air.";
+        if (o.jets) o.brief += " Stealth fighters are flying cover: they only show up close in or when they strike. Bring the best anti-air you have.";
+        else if (o.helis) o.brief += " Stealth helicopters with anti-tank missiles are in the area: bring anti-air.";
         ops.push_back(o);
     }
     return ops;

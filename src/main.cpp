@@ -13,14 +13,15 @@
 
 // Command line (for screenshots and tests):
 //   --shot out.png --frames N --scene menu|pick|hangar|battle --faction F --legs L --size S --enemy F --seed S --window WxH
+//   --scene lineup (one of each support unit parked in front of the walker)
 //   --scene camppick | camphub | research | operation (a campaign, with --faction F; --op N; --tier T researches
 //           everything up to tier T first)
-//   --gunships N --hold --three F   (sandbox battle options)
+//   --tanks N --infantry N --helis N --jets N --hold --three F   (sandbox battle options)
 //   --demo   the player's mech fights by AI
 int main(int argc, char** argv) {
     const char* shot = nullptr; int frames = 0; const char* scene = "menu";
     int fac = 0, ch = -1, sz = -1, enemy = 1, seed = 3, W = 1440, H = 810, tabArg = 0, count = 3;
-    float pitch = -99; bool demo = false, hold = false; int op = 0, tier = 0, gunships = 0, three = -1;
+    float pitch = -99; bool demo = false, hold = false; int op = 0, tier = 0, three = -1, tanks = 0, infantry = 0, helis = 0, jets = 0;
     for (int i = 1; i < argc; i++) {
         auto is = [&](const char* s) { return !strcmp(argv[i], s) && i + 1 < argc; };
         if (is("--shot")) shot = argv[++i];
@@ -37,7 +38,10 @@ int main(int argc, char** argv) {
         else if (is("--op")) op = atoi(argv[++i]);
         else if (is("--pitch")) pitch = (float)atof(argv[++i]);
         else if (is("--tier")) tier = atoi(argv[++i]);
-        else if (is("--gunships")) gunships = atoi(argv[++i]);
+        else if (is("--tanks")) tanks = atoi(argv[++i]);
+        else if (is("--infantry")) infantry = atoi(argv[++i]);
+        else if (is("--helis") || is("--gunships")) helis = atoi(argv[++i]);
+        else if (is("--jets")) jets = atoi(argv[++i]);
         else if (is("--three")) three = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--hold")) hold = true;
         else if (!strcmp(argv[i], "--demo")) demo = true;
@@ -56,7 +60,7 @@ int main(int argc, char** argv) {
     uiSetup();
     G.init(); G.demo = demo;
     G.bcfg.enemyFaction = enemy; G.bcfg.seed = seed; G.bcfg.enemyCount = count;
-    G.bcfg.gunships = gunships; G.bcfg.hold = hold; G.bcfg.enemyFaction2 = three; G.bcfg.enemyCount2 = three >= 0 ? 2 : 0;
+    G.bcfg.tanks = tanks; G.bcfg.infantry = infantry; G.bcfg.helis = helis; G.bcfg.jets = jets; G.bcfg.hold = hold; G.bcfg.enemyFaction2 = three; G.bcfg.enemyCount2 = three >= 0 ? 2 : 0;
     (void)tabArg;
     if (!strcmp(scene, "pick")) G.mode = Mode::Pick;
     else if (!strcmp(scene, "camppick")) G.mode = Mode::CampPick;
@@ -89,12 +93,29 @@ int main(int argc, char** argv) {
         if (!strcmp(scene, "setup")) G.mode = Mode::Setup;
         if (!strcmp(scene, "battle")) G.startBattle();
     }
+    else if (!strcmp(scene, "lineup")) {   // one of each support unit parked in front of the camera
+        G.enterHangar(fac);
+        G.bcfg.enemyCount = 1; G.bcfg.tanks = 1; G.bcfg.infantry = 2; G.bcfg.helis = 1; G.bcfg.jets = 1;
+        G.startBattle();
+    }
     if (pitch > -90) G.camPitch = pitch;
     int frame = 0;
     while (!WindowShouldClose() && !G.quit) {
         float dt = GetFrameTime();
         if (shot) dt = 1.0f / 60.0f;   // fixed step so screenshots are reproducible
         G.update(dt);
+        if (!strcmp(scene, "lineup") && G.mode == Mode::Battle) {
+            Battle& b = G.battle; const Mech& p = b.mechs[0];
+            b.mechs[1].x = p.x + 400; b.mechs[1].z = p.z + 400;
+            float fx = std::sin(p.legYaw), fz = std::cos(p.legYaw), rx = fz, rz = -fx;   // forward and to the side
+            const float place[5][3] = {{-22, 55, 0}, {12, 40, 0}, {22, 48, 0}, {-12, 85, 18}, {8, 62, 13}};   // side, ahead, up
+            for (size_t i = 0; i < b.units.size() && i < 5; i++) {
+                Unit& u = b.units[i];
+                u.pos = {p.x + fx * place[i][1] + rx * place[i][0], place[i][2], p.z + fz * place[i][1] + rz * place[i][0]};
+                u.yaw = u.turret = p.legYaw + 3.1416f + (i == 4 ? 0.9f : 0.3f); u.cd = u.cd2 = 5; u.hp = u.hpMax;
+                u.vel = {std::sin(u.yaw) * (i == 4 ? 30.0f : 0.0f), 0, std::cos(u.yaw) * (i == 4 ? 30.0f : 0.0f)};
+            }
+        }
         BeginDrawing();
         G.draw3D();
         rlImGuiBegin();

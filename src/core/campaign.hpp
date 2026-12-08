@@ -33,7 +33,8 @@ struct Operation {
     int tier;                 // the theatre (front) it's on, 1..4
     int enemy, enemy2 = -1;   // factions; enemy2 only in a three-way battle
     int count = 2, count2 = 0;
-    int gunships = 0;         // enemy aircraft over the battlefield
+    // support units with the enemy (NPCs): more, and more dangerous, the further the campaign goes
+    int tanks = 0, infantry = 0, helis = 0, jets = 0;
     int difficulty = 1;       // 0..2
     Objective objective = Objective::Destroy;
     int reward = 4;           // research points for the first win (a third for replays)

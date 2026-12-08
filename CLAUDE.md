@@ -19,7 +19,9 @@ See README.md for the feature list, controls, build commands and source layout.
   `Project_Walker_Complete_Design.xlsx`; summarised in src/core/factions.hpp and the README). In short: Campaign
   (pick one of six factions, research, operations; Supreme Commander inspiration) and Sandbox (everything unlocked,
   unrestricted mixing). All six factions are hostile; no allies. Only walkers are player-controlled; aircraft and
-  infantry may appear as NPCs (gunships are in; infantry not yet). Every faction starts with a biped; no faction leg
+  infantry may appear as NPCs (sim `Unit`: old main battle tanks, infantry squads, stealth ATGM helicopters, stealth
+  fighters; the owner, Dec 2026: "as tiers go up, the AA weaponry also improves": SAM T1, flak T2, advanced SAM T3,
+  long-range SAM T4, `walker_balance aa`). Every faction starts with a biped; no faction leg
   restrictions; classes biped > tripod > quadruped > hexapod > octopod researched by all. Enemy progression keeps pace
   with the player's. Tier 1 kit for all: autocannons (35 mm), rockets, SAM (every walker can carry one), ATGM, MG,
   grenade launchers, melee; tier 2 tank cannons; tier 3 railguns (Gran Colombia only) and lasers (all but GC).
@@ -50,7 +52,8 @@ keeps the orbital test running. Measure with `walker_balance` (full kit) and `wa
 - Teams: 0 the player, 1 the enemy, 2 a second enemy (three-way). `Mech::seenBy` (bit per team) is the fog of war:
   AI targets, missile locks, HUD markers and the radar use it. The campaign hangar filters parts through `Unlocks`
   (sandbox: `all`); `lockedParts` blocks deploying anything not researched. Screenshot scenes: `--scene camppick |
-  camphub | research | operation --faction F --op N --tier T`, battle options `--gunships N --hold --three F --pitch P`.
+  camphub | research | operation --faction F --op N --tier T`, battle options `--tanks N --infantry N --helis N --jets N
+  --hold --three F --pitch P`; `--scene lineup` parks one of each support unit in front of the camera.
 - Rendering is raylib immediate mode through `g3::` (draw3d.cpp): convex solids, normals from geometry, one sun.
   Backface culling is off. Batch size is raised to 12000 elements in CMakeLists.txt.
 - Installing and updating (ported from PolyGun, names changed): version in CMakeLists.txt (`project VERSION`,

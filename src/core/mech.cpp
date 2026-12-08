@@ -97,8 +97,18 @@ static const std::vector<WeaponDef> WEAPONS = {
  {"ember","Ember Incendiary Pod","Unguided rockets","Sankofa's rockets: ten incendiaries that leave the ground burning. "
    "Walkers in the fire take damage and heat up.",
    0,FireKind::Rocket, 1.0f,0.2f,3.0f, 3.5f,10,3.5f,220,190,5.0f,3.0f,40,0,9, 1,true,F_SA,1.0f,{1.0f,0.45f,0.15f}},
- {"sam","SAM Launcher","SAM","Two surface-to-air missiles that hunt aircraft. Useless against walkers.",
+ {"sam","SAM Launcher","Anti-air","Two short-range surface-to-air missiles that hunt aircraft. Slow to turn: jets and flares "
+   "beat them often. Useless against walkers.",
    0,FireKind::Sam, 0.8f,0.2f,1.0f, 45,2,6.0f,450,220,2.0f,3.0f,10,3.5f,14, 1,true,ALL,0,{0.9f,0.95f,1.0f}},
+ {"flak","35 mm Flak Cannon","Anti-air","Twin radar-laid guns whose shells burst at the aircraft's range. No missile to decoy "
+   "with flares; deadly to helicopters, hard work against jets.",
+   1,FireKind::Flak, 3.2f,0.8f,2.0f, 12,2,0.45f,600,1000,1.2f,8.0f,-1,0,30, 2,false,ALL,0,{1.0f,0.85f,0.5f}, 250},
+ {"sam2","Advanced SAM Launcher","Anti-air","Faster, longer-ranged missiles with better seekers: harder to decoy, and their "
+   "own radar finds stealth aircraft out to 350 m.",
+   0,FireKind::Sam, 1.2f,0.3f,1.5f, 75,2,5.0f,650,340,1.5f,4.0f,12,6.0f,30, 3,false,ALL,0,{0.85f,0.95f,1.0f}, 350},
+ {"sam3","Long-Range SAM Battery","Anti-air","Area air defence: big, fast missiles that reach out 900 m, see stealth "
+   "aircraft out to 500 m and are rarely fooled by flares.",
+   1,FireKind::Sam, 3.0f,0.6f,2.5f, 75,2,7.0f,900,450,1.0f,5.0f,10,9.0f,55, 4,false,ALL,0,{0.8f,0.95f,1.0f}, 500},
  {"atgm","ATGM Launcher","ATGM","A guided anti-tank missile. Slow to arrive, but it hits hard and follows its target.",
    1,FireKind::Missile, 2.2f,0.4f,3.0f, 70,1,5.0f,520,150,1.0f,0,14,1.4f,26, 1,true,ALL & ~F_TA,0,{0.9f,0.9f,0.9f}},
  {"saqr","Saqr ATGM","ATGM","The Falcon: Tahaluf's own guided missile. Faster, harder-hitting and more agile than any other ATGM.",
@@ -177,9 +187,10 @@ float vsShield(FireKind k) {
 }
 float vsArmor(FireKind k) { return k == FireKind::Beam ? 0.85f : 1.0f; }
 bool isGuided(FireKind k) { return k == FireKind::Missile || k == FireKind::Sam; }
+bool isAntiAir(FireKind k) { return k == FireKind::Sam || k == FireKind::Flak; }
 bool isLobbed(FireKind k) { return k == FireKind::Artillery || k == FireKind::Grenade; }
 const char* kindName(FireKind k) {
-    static const char* N[] = {"Gun", "Laser", "Rail", "Rockets", "Guided missile", "Indirect", "Grenades", "Melee", "Plasma", "Anti-air"};
+    static const char* N[] = {"Gun", "Laser", "Rail", "Rockets", "Guided missile", "Indirect", "Grenades", "Melee", "Plasma", "Anti-air missile", "Flak"};
     return N[(int)k];
 }
 const char* shieldName(int t) {
@@ -218,6 +229,7 @@ MechStats computeStats(const MechDesign& d) {
         s.weapons++;
         wMass += w->mass; wPower += w->power; wCost += w->cost;
         float cd = w->cooldown;
+        if (isAntiAir(w->kind)) { heat += w->heat / cd * 0.3f; continue; }   // (no firepower against walkers)
         float volley = w->damage * w->count * damageMul(t, w->kind);
         dps += volley / cd; alpha += volley;
         float r = w->range * t.range;
@@ -275,7 +287,7 @@ static float taste(Trait t, const WeaponDef& w) {
         case Trait::Jamming: if (w.kind == FireKind::Bullet || w.kind == FireKind::Missile) k = 1.5f; break;
         case Trait::Shields: if (w.kind == FireKind::Bullet || w.kind == FireKind::Beam) k = 1.5f; break;
     }
-    if (w.kind == FireKind::Sam) k *= 0.25f;     // only worth a slot when there are aircraft about
+    if (isAntiAir(w.kind)) k *= 0.25f;     // only worth a slot when there are aircraft about
     if (w.kind == FireKind::Melee) k *= 0.3f;
     return k * (1.0f + 0.6f * (w.tier - 1));
 }

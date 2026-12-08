@@ -95,7 +95,7 @@ void Game::startOperation(int i) {
     c.enemyFaction2 = o.enemy2; c.enemyCount2 = o.count2;
     c.enemyUnlocks = camp.enemyUnlocks(o.enemy);
     if (o.enemy2 >= 0) c.enemyUnlocks2 = camp.enemyUnlocks(o.enemy2);
-    c.gunships = o.gunships;
+    c.tanks = o.tanks; c.infantry = o.infantry; c.helis = o.helis; c.jets = o.jets;
     c.hold = o.objective == Objective::Hold; c.holdSeconds = HOLD_SECONDS; c.holdRadius = HOLD_RADIUS;
     c.budget = false; c.difficulty = o.difficulty;
     c.seed = 1000 + camp.faction * 100 + i * 7 + (i < (int)camp.wins.size() ? camp.wins[i] : 0);
@@ -129,15 +129,26 @@ V3 Game::aimPoint(bool& hitEnemy) {
         float disc = b * b - cc;
         if (disc >= 0) { float t = -b - std::sqrt(disc); if (t > 0 && t < best) { best = t; hitEnemy = true; } }
     }
+    V3 snap{};   // the centre of what the crosshair is on
+    for (auto& m : battle.mechs) {   // (repeat for the walker found, to get its centre)
+        if (!m.alive || m.team == 0) continue;
+        const Chassis& c = chassisOf(m.design);
+        V3 ctr{m.x, c.height * 0.5f, m.z}; float rad = std::max(c.radius, c.height * 0.45f);
+        V3 oc = o - ctr; float b = oc.x * d.x + oc.y * d.y + oc.z * d.z, cc = oc.x * oc.x + oc.y * oc.y + oc.z * oc.z - rad * rad;
+        float disc = b * b - cc;
+        if (disc >= 0 && std::fabs(-b - std::sqrt(disc) - best) < 1e-3f) snap = {m.x, c.hullY, m.z};
+    }
+    for (auto& u : battle.units) {   // support units, a little easier to catch than their size
+        if (!u.alive || u.team == 0) continue;
+        const UnitDef& ud = unitDef(u.kind);
+        V3 ctr = u.pos + V3{0, isAir(u.kind) ? 0 : ud.height * 0.5f, 0}; float rad = ud.radius * 1.3f;
+        V3 oc = o - ctr; float b = oc.x * d.x + oc.y * d.y + oc.z * d.z, cc = oc.x * oc.x + oc.y * oc.y + oc.z * oc.z - rad * rad;
+        float disc = b * b - cc;
+        if (disc >= 0) { float t = -b - std::sqrt(disc); if (t > 0 && t < best) { best = t; hitEnemy = true; snap = ctr; } }
+    }
     float t = best;
     if (!hitEnemy) { t = d.y < -0.01f ? std::min(900.0f, -o.y / d.y) : 600.0f; }
-    V3 p = o + d * t;
-    if (hitEnemy) { // aim at the centre of mass of that enemy
-        Mech* tgt = nullptr; float bd = 1e9f;
-        for (auto& m : battle.mechs) if (m.alive && m.team == 1) { float dd = std::hypot(m.x - p.x, m.z - p.z); if (dd < bd) { bd = dd; tgt = &m; } }
-        if (tgt) p = {tgt->x, chassisOf(tgt->design).hullY, tgt->z};
-    }
-    return p;
+    return hitEnemy ? snap : o + d * t;
 }
 
 static void emit(Game& g, V3 p, V3 v, float life, float size, float grow, Col c, bool glow, float drag = 0) {
@@ -418,22 +429,63 @@ void Game::draw3D() {
         g3::push(); g3::translate(0, 1.4f, -3.2f); g3::box(0.2f, 2.4f, 2, body); g3::pop();
         g3::setEmissive(true); g3::push(); g3::translate(0, 0, -4.7f); g3::box(1, 0.8f, 0.4f, {1, 0.6f, 0.2f}); g3::pop(); g3::setEmissive(false);
     }
-    // gunships: a twin-rotor attack craft in the enemy's colours
-    for (auto& g : battle.gunships) {
-        if (!g.alive) continue;
-        const Faction& f = faction(g.faction);
-        Col body = g.hitFlash > 0 ? Col{1, 0.6f, 0.4f} : colOf(f.primary), dark = colOf(f.secondary);
-        g3::reset(); g3::translate(g.pos.x, g.pos.y, g.pos.z); g3::rotY(g.yaw);
-        float bank = std::clamp(g.vel.x * std::cos(g.yaw) - g.vel.z * std::sin(g.yaw), -20.0f, 20.0f) * 0.01f;
-        g3::rotZ(bank);
-        g3::ellipsoid(1.5f, 1.4f, 4.2f, 6, 10, body);                       // fuselage
-        g3::push(); g3::translate(0, 0.3f, 2.6f); g3::ellipsoid(0.9f, 0.8f, 1.3f, 5, 8, {0.15f, 0.2f, 0.25f}); g3::pop();   // canopy
-        g3::push(); g3::translate(0, 0.4f, -5.5f); g3::box(0.4f, 0.5f, 5, dark); g3::translate(0, 0.9f, -2.2f); g3::box(0.2f, 1.8f, 1.2f, dark); g3::pop();   // tail
-        g3::push(); g3::translate(0, -0.4f, 0); g3::box(7, 0.25f, 1.1f, dark); g3::pop();   // stub wings
-        for (int s = -1; s <= 1; s += 2) {   // gun pods and rotors
-            g3::push(); g3::translate(s * 3.2f, -0.8f, 0.4f); g3::box(0.5f, 0.5f, 2.2f, dark); g3::pop();
-            g3::push(); g3::translate(s * 3.4f, 1.6f, 0); g3::rotY(time * 25 * s);
-            g3::box(9, 0.08f, 0.45f, {0.2f, 0.2f, 0.2f}); g3::box(0.45f, 0.08f, 9, {0.2f, 0.2f, 0.2f}); g3::pop();
+    // support units, in their faction's colours
+    for (auto& u : battle.units) {
+        if (!u.alive) continue;
+        const Faction& f = faction(u.faction);
+        Col pri = u.hitFlash > 0 ? Col{1, 0.6f, 0.4f} : colOf(f.primary), dark = colOf(f.secondary), acc = colOf(f.accent);
+        g3::reset(); g3::translate(u.pos.x, u.pos.y, u.pos.z);
+        switch (u.kind) {
+            case UnitKind::Tank: {   // an older main battle tank: hull, tracks, a turret with a long gun
+                g3::rotY(u.yaw);
+                Col hull = mixc(pri, {0.35f, 0.36f, 0.3f}, 0.45f);
+                for (int s = -1; s <= 1; s += 2) { g3::push(); g3::translate(s * 1.55f, 0.6f, 0); g3::box(0.9f, 1.2f, 7.2f, {0.12f, 0.12f, 0.12f}); g3::pop(); }
+                g3::push(); g3::translate(0, 1.25f, 0); g3::box(3.0f, 0.9f, 6.8f, hull); g3::pop();
+                g3::push(); g3::translate(0, 1.25f, 3.5f); g3::rotX(0.5f); g3::box(3.0f, 0.2f, 0.9f, hull); g3::pop();
+                g3::rotY(u.turret - u.yaw);
+                g3::push(); g3::translate(0, 2.05f, -0.3f); g3::frustum(1.5f, 1.15f, 0.8f, 8, mixc(hull, {1, 1, 1}, 0.06f)); g3::pop();
+                g3::push(); g3::translate(0, 2.1f, 2.9f); g3::limb(g3::toWorld({0, 0, -2.0f}), g3::toWorld({0, 0, 2.6f}), 0.14f, 0.12f, dark); g3::pop();
+                g3::push(); g3::translate(0.6f, 2.6f, -0.6f); g3::box(0.25f, 0.4f, 0.25f, acc); g3::pop();
+                break; }
+            case UnitKind::Infantry: {   // a squad: one little figure per man left, the ATGM gunner kneeling with a tube
+                int men = u.men();
+                Col uni = mixc(pri, {0.3f, 0.32f, 0.25f}, 0.55f);
+                for (int k = 0; k < men; k++) {
+                    float a = k * 2.4f + u.pos.x * 0.01f, r = 1.0f + (k % 3) * 1.1f;
+                    float bob = std::fabs(std::sin(time * 8 + k)) * 0.1f * (len3(u.vel) > 0.1f ? 1.0f : 0.0f);
+                    bool gunner = u.atgm && k == 0;
+                    g3::push(); g3::translate(std::sin(a) * r, bob, std::cos(a) * r); g3::rotY(u.yaw);
+                    float h = gunner ? 0.6f : 1.0f;
+                    g3::push(); g3::translate(0, h * 0.55f, 0); g3::box(0.45f, h * 0.9f, 0.3f, uni); g3::pop();
+                    g3::push(); g3::translate(0, h + 0.25f, 0); g3::box(0.3f, 0.3f, 0.3f, dark); g3::pop();
+                    if (gunner) { g3::push(); g3::translate(0.25f, h + 0.25f, 0); g3::limb(g3::toWorld({0, 0, -0.8f}), g3::toWorld({0, 0, 0.8f}), 0.12f, 0.12f, {0.25f, 0.27f, 0.22f}); g3::pop(); }
+                    g3::pop();
+                }
+                break; }
+            case UnitKind::Heli: {   // a stealth helicopter: faceted, dark, with stub wings of missiles
+                g3::rotY(u.yaw);
+                float bank = std::clamp(u.vel.x * std::cos(u.yaw) - u.vel.z * std::sin(u.yaw), -20.0f, 20.0f) * 0.01f;
+                g3::rotZ(bank);
+                Col body = mixc(pri, {0.16f, 0.17f, 0.19f}, 0.7f);
+                g3::push(); g3::rotY(0.785f); g3::ellipsoid(1.4f, 1.3f, 1.4f, 2, 4, body); g3::pop();
+                g3::push(); g3::translate(0, 0, 1.2f); g3::box(1.8f, 1.6f, 3.4f, body); g3::translate(0, 0.25f, 1.9f); g3::box(1.0f, 0.7f, 1.2f, {0.1f, 0.12f, 0.14f}); g3::pop();
+                g3::push(); g3::translate(0, 0.3f, -4.2f); g3::box(0.6f, 0.6f, 5.0f, body); g3::translate(0, 0.9f, -2.3f); g3::rotZ(0.4f); g3::box(0.15f, 1.6f, 1.2f, body); g3::pop();
+                g3::push(); g3::translate(0, -0.3f, 0.4f); g3::box(5.0f, 0.2f, 0.9f, body); g3::pop();
+                for (int s = -1; s <= 1; s += 2) { g3::push(); g3::translate(s * 2.2f, -0.6f, 0.4f); g3::limb(g3::toWorld({0, 0, -0.8f}), g3::toWorld({0, 0, 0.9f}), 0.18f, 0.18f, dark); g3::pop(); }
+                g3::push(); g3::translate(0, 1.4f, 0.3f); g3::box(0.35f, 0.6f, 0.35f, body); g3::translate(0, 0.35f, 0); g3::rotY(time * 22);
+                for (int k = 0; k < 2; k++) { g3::box(11, 0.07f, 0.45f, {0.12f, 0.12f, 0.12f}); g3::rotY(1.5708f); }
+                g3::pop();
+                break; }
+            case UnitKind::Jet: {    // a stealth fighter: a faceted delta with canted twin tails
+                g3::rotY(u.yaw);
+                float turn = 0;
+                g3::rotZ(turn);
+                Col body = mixc(pri, {0.22f, 0.23f, 0.26f}, 0.7f);
+                g3::prismY({0, 6.5f, 6.0f, -3.5f, 2.0f, -4.5f, -2.0f, -4.5f, -6.0f, -3.5f}, 0.35f, body);
+                g3::push(); g3::translate(0, 0.45f, 1.0f); g3::box(1.8f, 0.7f, 8.0f, body); g3::translate(0, 0.45f, 2.0f); g3::box(0.8f, 0.4f, 1.6f, {0.6f, 0.45f, 0.15f}); g3::pop();
+                for (int s = -1; s <= 1; s += 2) { g3::push(); g3::translate(s * 1.3f, 1.2f, -3.3f); g3::rotZ(-0.45f * s); g3::box(0.12f, 1.8f, 1.6f, body); g3::pop(); }
+                g3::setEmissive(true); g3::push(); g3::translate(0, 0.4f, -3.2f); g3::box(1.2f, 0.4f, 0.3f, {1, 0.55f, 0.2f}); g3::pop(); g3::setEmissive(false);
+                break; }
         }
     }
     // fires on the ground: a scorched patch

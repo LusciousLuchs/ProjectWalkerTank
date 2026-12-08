@@ -68,7 +68,7 @@ int defaultSize(int legType);    // the size a leg layout came in before sizes w
 // The equipment categories of the owner's design workbook (Equipment and Progression sheets). Each weapon has the
 // research tier where it first appears and which factions can build it in the campaign; the sandbox has everything.
 // Damage, costs and timings are placeholders (the workbook leaves the numbers open).
-enum class FireKind { Bullet = 0, Beam, Rail, Rocket, Missile, Artillery, Grenade, Melee, Plasma, Sam };
+enum class FireKind { Bullet = 0, Beam, Rail, Rocket, Missile, Artillery, Grenade, Melee, Plasma, Sam, Flak };
 
 constexpr unsigned FAC(FactionId f) { return 1u << (int)f; }
 constexpr unsigned ALL_FACTIONS = (1u << FACTION_COUNT) - 1;
@@ -96,6 +96,7 @@ struct WeaponDef {
     unsigned access;         // factions that build it in the campaign (FAC bits)
     float fire;              // incendiary: strength of the fire it leaves (0 = none)
     float color[3];
+    float seeker = 0;        // anti-air: its own radar finds stealth aircraft this close (m), sensors or not
 };
 const std::vector<WeaponDef>& weaponList();
 const WeaponDef* findWeapon(const std::string& id);   // also takes the ids of older versions
@@ -107,6 +108,7 @@ float vsShield(FireKind k);
 float vsArmor(FireKind k);
 bool isGuided(FireKind k);      // missiles and SAMs
 bool isLobbed(FireKind k);      // artillery, mortars, grenades
+bool isAntiAir(FireKind k);     // SAMs and flak: only shoot at aircraft
 const char* kindName(FireKind k);
 
 // What a player (or an enemy) may use: everything in the sandbox, what has been researched in the campaign.

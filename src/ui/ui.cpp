@@ -237,6 +237,7 @@ static void weaponTooltip(const WeaponDef& w) {
     ImGui::TextWrapped("%s", w.desc);
     ImGui::Text("Damage %.0f%s   Cycle %.1fs   Range %.0fm", w.damage, w.count > 1 ? (" x" + std::to_string(w.count)).c_str() : "", w.cooldown, w.range);
     ImGui::Text("Heat %.0f   %.1f t   [%s slot]%s", w.heat, w.mass, SIZE_TAG[w.size], w.fire > 0 ? "   Sets fires" : "");
+    if (w.seeker > 0) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "Its own radar finds stealth aircraft within %.0f m", w.seeker);
     ImGui::PopTextWrapPos(); ImGui::EndTooltip();
 }
 
@@ -270,7 +271,13 @@ static void hubOperations(float panelH) {
     };
     enemyLine(o.enemy, o.count);
     if (o.enemy2 >= 0) enemyLine(o.enemy2, o.count2);
-    if (o.gunships) { ImGui::Bullet(); ImGui::Text("%d gunship%s", o.gunships, o.gunships == 1 ? "" : "s"); }
+    if (o.tanks || o.infantry || o.helis || o.jets) {
+        std::string sup;
+        auto add = [&](int n, const char* one, const char* many) { if (!n) return; if (!sup.empty()) sup += ", "; sup += std::to_string(n) + " " + (n == 1 ? one : many); };
+        add(o.tanks, "tank", "tanks"); add(o.infantry, "infantry squad", "infantry squads");
+        add(o.helis, "stealth helicopter", "stealth helicopters"); add(o.jets, "stealth fighter", "stealth fighters");
+        ImGui::Bullet(); ImGui::TextWrapped("Support: %s", sup.c_str());
+    }
     static const char* DIFF[3] = {"Recruit", "Veteran", "Elite"};
     ImGui::TextWrapped("Enemy pilots: %s.   Enemy technology: tier %d (it keeps pace with yours).", DIFF[o.difficulty], c.tier());
     int st = c.opState(G.op);
@@ -287,6 +294,10 @@ static void hubOperations(float panelH) {
         ImGui::PopStyleColor();
     }
     if (ms.weapons == 0) ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "It has no weapons.");
+    if (o.helis || o.jets) {
+        bool aa = false; for (auto& m : G.design.mounts) { const WeaponDef* w = findWeapon(m.weapon); if (w && isAntiAir(w->kind)) aa = true; }
+        if (!aa) ImGui::TextColored(AMBER, "It carries no anti-air, and there will be aircraft.");
+    }
     ImGui::Spacing();
     if (ImGui::Button("Workshop", ImVec2(180, 40))) { G.mode = Mode::Hangar; G.hVis = MechVis(); G.firstFrame = true; }
     ImGui::SameLine();
@@ -730,7 +741,7 @@ static void drawHangar() {
 // ---------------------------------------------------------------- deployment setup
 static void drawSetup() {
     float W = (float)G.screenW, H = (float)G.screenH;
-    positionPanel(W * 0.5f - 270, H * 0.5f - 300, 540, 600);
+    positionPanel(W * 0.5f - 270, H * 0.5f - 340, 540, 680);
     ImGui::Begin("Deploy", nullptr, PANEL);
     BattleConfig& b = G.bcfg;
     ImGui::TextColored(AMBER, "Skirmish: %s vs.", G.design.name.c_str());
@@ -756,7 +767,11 @@ static void drawSetup() {
         }
         ImGui::SliderInt("Its walkers", &b.enemyCount2, 1, 8);
     }
-    ImGui::SliderInt("Enemy gunships", &b.gunships, 0, 4);
+    ImGui::TextDisabled("Enemy support");
+    ImGui::SliderInt("Tanks", &b.tanks, 0, 6);
+    ImGui::SliderInt("Infantry squads", &b.infantry, 0, 8);
+    ImGui::SliderInt("Stealth helicopters", &b.helis, 0, 4);
+    ImGui::SliderInt("Stealth fighters", &b.jets, 0, 4);
     ImGui::Checkbox("Hold the ground (90 s in the marked zone, or destroy everyone)", &b.hold);
     b.budget = false;
     const char* diffs[3] = {"Recruit", "Veteran", "Elite"};
@@ -808,17 +823,22 @@ static void drawHud() {
         char t[96]; snprintf(t, sizeof t, "%s %s  %.0fm", faction(m.design.faction).shortName, m.design.name.c_str(), d);
         dl->AddText(ImVec2(sp.x - ImGui::CalcTextSize(t).x / 2, sp.y - 16), IM_COL32(255, 200, 190, 230), t);
     }
-    // gunships: a bracket and a health bar
-    for (auto& g : B.gunships) {
-        if (!g.alive) continue;
-        Vector3 rel = {g.pos.x - G.cam.position.x, 0, g.pos.z - G.cam.position.z};
+    // support units your sensors see: a bracket, a health bar and what it is
+    for (auto& u : B.units) {
+        if (!u.alive || u.team == 0 || !(u.seenBy & 1)) continue;
+        const UnitDef& ud = unitDef(u.kind);
+        Vector3 rel = {u.pos.x - G.cam.position.x, 0, u.pos.z - G.cam.position.z};
         Vector3 fwd = {G.cam.target.x - G.cam.position.x, 0, G.cam.target.z - G.cam.position.z};
         if (rel.x * fwd.x + rel.z * fwd.z <= 0) continue;
-        Vector2 sp = GetWorldToScreen({g.pos.x, g.pos.y, g.pos.z}, G.cam);
-        ImU32 gc = IM_COL32(255, 150, 60, 230);
-        dl->AddRect(ImVec2(sp.x - 14, sp.y - 10), ImVec2(sp.x + 14, sp.y + 10), gc, 2, 0, 1.5f);
-        dl->AddRectFilled(ImVec2(sp.x - 14, sp.y + 13), ImVec2(sp.x - 14 + 28 * std::max(0.0f, g.hp / g.hpMax), sp.y + 16), gc);
-        dl->AddText(ImVec2(sp.x - 26, sp.y - 26), gc, "GUNSHIP");
+        Vector2 sp = GetWorldToScreen({u.pos.x, u.pos.y + ud.height + 1.5f, u.pos.z}, G.cam);
+        bool air = isAir(u.kind);
+        ImU32 gc = air ? IM_COL32(255, 200, 80, 230) : IM_COL32(230, 110, 80, 220);
+        float bw = air ? 28 : 22;
+        dl->AddRect(ImVec2(sp.x - bw / 2, sp.y - 8), ImVec2(sp.x + bw / 2, sp.y + 8), gc, 2, 0, 1.5f);
+        dl->AddRectFilled(ImVec2(sp.x - bw / 2, sp.y + 11), ImVec2(sp.x - bw / 2 + bw * std::max(0.0f, u.hp / u.hpMax), sp.y + 14), gc);
+        static const char* TAG[UNIT_KINDS] = {"TANK", "INFANTRY", "HELO", "JET"};
+        char t[48]; snprintf(t, sizeof t, "%s%s %.0fm", TAG[(int)u.kind], u.kind == UnitKind::Infantry && u.atgm ? " (ATGM)" : "", std::hypot(u.pos.x - p->x, u.pos.z - p->z));
+        dl->AddText(ImVec2(sp.x - ImGui::CalcTextSize(t).x / 2, sp.y - 24), gc, t);
     }
     // player bars
     float bx = 20, by = H - 170;
@@ -847,9 +867,9 @@ static void drawHud() {
     if (rl > 0) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s: every enemy marked, %.0f s", pf.traitName, rl);
     else if (pf.trait == Trait::Jamming) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), p->revealT > 0 ? "Jamming: firing gives you away" : "Jamming: hidden beyond %.0f m", JAM_RANGE);
     else ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s", pf.traitName);
-    int air = 0; for (auto& g : B.gunships) if (g.alive) air++;
-    if (air) ImGui::Text("Enemies left: %d   Gunships: %d", B.liveEnemies(), air);
-    else ImGui::Text("Enemies left: %d", B.liveEnemies());
+    ImGui::Text("Enemy walkers left: %d", B.liveEnemies());
+    int gnd = B.liveUnits((int)UnitKind::Tank) + B.liveUnits((int)UnitKind::Infantry), air = B.liveUnits((int)UnitKind::Heli) + B.liveUnits((int)UnitKind::Jet);
+    if (gnd || air) ImGui::TextDisabled("Support units: %d ground, %d air", gnd, air);
     ImGui::End();
     // weapons
     ImGui::SetNextWindowPos(ImVec2(W - 330, H - 40 - 22.0f * (float)p->weapons.size()));
@@ -885,7 +905,11 @@ static void drawHud() {
         if (B.cfg.hold) plot(0, 0, IM_COL32(255, 200, 60, 90), B.cfg.holdRadius / range * R);
         for (auto& f : B.fires) plot(f.pos.x, f.pos.z, IM_COL32(255, 120, 30, 120), 2.5f);
         for (auto& m : B.mechs) if (m.alive && !m.player && (m.seenBy & 1)) plot(m.x, m.z, m.team == 2 ? IM_COL32(255, 170, 60, 255) : IM_COL32(255, 70, 60, 255), 4);
-        for (auto& g : B.gunships) if (g.alive) plot(g.pos.x, g.pos.z, IM_COL32(255, 230, 120, 255), 3);
+        for (auto& u : B.units) {
+            if (!u.alive || !(u.seenBy & 1)) continue;
+            ImU32 c = isAir(u.kind) ? IM_COL32(255, 230, 120, 255) : u.kind == UnitKind::Tank ? IM_COL32(255, 120, 90, 255) : IM_COL32(220, 140, 110, 220);
+            plot(u.pos.x, u.pos.z, c, u.kind == UnitKind::Infantry ? 2.0f : 3.0f);
+        }
         dl->AddTriangleFilled(ImVec2(rc.x, rc.y - 6), ImVec2(rc.x - 5, rc.y + 5), ImVec2(rc.x + 5, rc.y + 5), IM_COL32(120, 220, 255, 255));
     }
     // kill feed
@@ -925,6 +949,7 @@ static void drawBattleOverlays() {
         int foes = 0; for (auto& m : B.mechs) if (m.team != 0) foes++;
         ImGui::Text("Kills       %d of %d", p->kills, foes);
         ImGui::Text("Damage dealt %.0f", p->damageDealt);
+        if (!B.units.empty()) ImGui::Text("Support units destroyed: %d", p->unitKills);
         ImGui::Text("Armour left %.0f / %.0f", p->armor, p->armorMax);
         ImGui::Text("Requisition value of your walker: %.0fk", p->stats.cost);
         if (G.inCampaign && G.lastReward >= 0) ImGui::TextColored(AMBER, "Research points earned: %d   (you have %d)", G.lastReward, G.camp.rp);

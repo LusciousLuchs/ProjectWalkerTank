@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <cmath>
 #include <string>
 #include "mech.hpp"
 
@@ -37,7 +38,7 @@ struct Mech {
     unsigned seenBy = 0;          // teams whose sensors see this walker right now (bit per team)
     float lastX = 0, lastZ = 0, lastT = -99;   // AI: where it last saw an enemy, and when
     float heat = 0; bool overheated = false;
-    float hitFlash = 0, damageDealt = 0; int kills = 0;
+    float hitFlash = 0, damageDealt = 0; int kills = 0, unitKills = 0;
     float walkDist = 0;           // metres walked: drives the gait animation
     std::vector<WeaponState> weapons;
     // AI
@@ -50,10 +51,13 @@ struct Mech {
 enum class ProjKind { Bullet, Beam, Rail, Rocket, Missile, Shell, Plasma };
 struct Projectile {
     V3 pos, vel, prev;
-    int owner = 0, team = 0, target = -1;
+    int owner = 0, team = 0, target = -1;   // owner: a walker's index, or -2 - i for support unit i
+    int targetUnit = -1;               // guided at a support unit (SAMs: an aircraft)
+    int seekerTier = 1;                // anti-air: the missile's tier (better seekers ignore flares more)
+    bool decoyChecked = false;
     float damage = 0, splash = 0, life = 0, homing = 0, gravity = 0;
     float fire = 0;                    // incendiary: leaves a fire where it bursts
-    bool antiAir = false;              // a SAM: hunts gunships (target = gunship index), passes walkers by
+    bool antiAir = false;              // SAMs and flak: hunt aircraft, pass walkers and ground units by
     bool lobbed = false;               // arcing over cover: doesn't hit aircraft
     ProjKind kind = ProjKind::Bullet;
     FireKind src = FireKind::Bullet;   // the weapon type, for shield/armour effects
@@ -67,9 +71,33 @@ enum class FxKind { Muzzle, Spark, Explosion, Smoke, Wreck, Orbital, ShieldHit, 
 
 // ground set alight by incendiaries (Sankofa): walkers of other teams inside burn and heat up
 struct Fire { V3 pos; float r = 5, t = 6, strength = 1; int owner = 0, team = 0; };
-// enemy aircraft (NPCs: only walkers are player-controlled): circle a target and strafe it; SAMs and guns bring them down
-struct Gunship { V3 pos, vel; int team = 1, faction = 0, target = -1; float hp = 320, hpMax = 320, cd = 2, yaw = 0, orbit = 1, hitFlash = 0; bool alive = true; };
-constexpr float GUNSHIP_ALT = 38, GUNSHIP_SPEED = 30, GUNSHIP_RADIUS = 4.5f;
+// Support units: NPCs (only walkers are player-controlled). They fight on the enemy's side and go for the nearest
+// walker they can see. Older main battle tanks and infantry squads on the ground; stealth attack helicopters with
+// ATGMs and stealth fighter jets in the air. Stealth aircraft only show on sensors close in or just after they fire,
+// unless an anti-air weapon's own seeker finds them (better at higher tiers). Numbers are placeholders.
+enum class UnitKind { Tank = 0, Infantry, Heli, Jet };
+constexpr int UNIT_KINDS = 4;
+struct UnitDef {
+    const char* name;
+    float hp, speed, alt, radius, height;
+    float stealth;      // stealth aircraft: seen only this close (m) or just after firing; 0 = normal sensors
+    float range, cooldown, damage;
+};
+const UnitDef& unitDef(UnitKind k);
+inline bool isAir(UnitKind k) { return k == UnitKind::Heli || k == UnitKind::Jet; }
+struct Unit {
+    UnitKind kind = UnitKind::Tank;
+    V3 pos, vel;
+    int team = 1, faction = 0;
+    float hp = 0, hpMax = 0, cd = 2, cd2 = 0, yaw = 0, turret = 0, orbit = 1, hitFlash = 0, revealT = 0;
+    bool alive = true, atgm = false;   // infantry: the squad carries an ATGM team
+    unsigned seenBy = 0;               // teams whose sensors see it (bit per team)
+    int men() const { return isAir(kind) || kind == UnitKind::Tank ? 1 : std::max(0, (int)std::ceil(hp / 25.0f)); }
+};
+constexpr float INFANTRY_SENSOR = 220;   // squads in the grass are hard to spot
+constexpr float FLARE_RANGE = 80;        // an aircraft pops flares at a missile this close
+constexpr float CRUSH_DPS = 250;         // a walker stepping on infantry
+
 struct Fx { FxKind kind; V3 pos; float size; float color[3]; };
 
 // support calls: an orbital strike lands after a warning; an air strike sends bombers over the target
@@ -84,7 +112,7 @@ struct BattleConfig {
     int enemyCount = 3;     // for a baseline-cost faction; cheaper factions field more (see fieldedCount)
     int enemyFaction2 = -1, enemyCount2 = 0;   // a second enemy (team 2), hostile to everyone: a three-way battle
     Unlocks enemyUnlocks, enemyUnlocks2;       // what the enemies may build (sandbox: everything their faction has)
-    int gunships = 0;       // enemy (team 1) aircraft
+    int tanks = 0, infantry = 0, helis = 0, jets = 0;   // enemy (team 1) support units: tanks, squads, aircraft
     bool hold = false;      // objective: hold the zone in the middle for holdSeconds (or destroy everyone)
     float holdSeconds = 90, holdRadius = 45;
     bool budget = true;     // scale the enemy count by faction cost
@@ -111,7 +139,7 @@ struct Battle {
     std::vector<Strike> strikes;
     std::vector<Aircraft> aircraft;
     std::vector<Fire> fires;
-    std::vector<Gunship> gunships;
+    std::vector<Unit> units;       // support units (NPCs)
     float holdTime = 0; bool contested = false;   // the hold objective
     std::vector<Fx> fx;            // spawned this step; the app drains it
     std::vector<std::string> log;  // kill feed
@@ -125,7 +153,8 @@ struct Battle {
     void init(const BattleConfig& c);
     void step(float dt, const PlayerInput& in);
     Mech* player() { return mechs.empty() ? nullptr : &mechs[0]; }
-    int liveEnemies() const;
+    int liveEnemies() const;       // enemy walkers (support units don't count toward victory)
+    int liveUnits(int kind = -1) const;   // enemy support units still fighting (of one kind, or all)
     // geometry shared with the renderer
     V3 muzzleWorld(const Mech& m, int hardpoint) const;
     bool callOrbital(Mech& m, V3 target);
@@ -133,6 +162,10 @@ struct Battle {
     // sensors: does `team` see this walker? (range, Tianxia jamming, the Pact's opening reveal)
     bool sees(int team, const Mech& t) const;
     float reconLeft(int team) const;   // seconds of the Pact's opening map reveal still running
+    bool seesUnit(int team, const Unit& u) const;
+    // can this walker's weapon fire at that aircraft? (its side's sensors see it, or the weapon's own seeker does)
+    bool canLock(const Mech& m, const WeaponDef& w, const Unit& u) const;
+    std::string ownerName(int owner) const;   // for the kill feed
 };
 
 int fieldedCount(int baseCount, int faction, bool budget);

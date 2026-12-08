@@ -147,6 +147,14 @@ void drawWeaponModel(const WeaponDef& w, Col pri, Col sec, Col dark, float glow)
             setEmissive(false);
             push(); translate(0, 0, 2.2f * s); barrelRing(0.3f * s, 0.6f * s, dark, 8); pop();
             break; }
+        case FireKind::Flak: {      // a twin-gun anti-aircraft mount with a radar dish, barrels raised
+            box(1.1f * s, 0.6f * s, 1.2f * s, sec);
+            push(); translate(0, 0.5f * s, 0); rotX(-0.5f);
+            for (int k = -1; k <= 1; k += 2) { push(); translate(0.3f * k * s, 0, 1.4f * s); barrelRing(0.09f * s, 2.8f * s, dark, 6); pop(); }
+            box(0.8f * s, 0.5f * s, 0.9f * s, pri);
+            pop();
+            push(); translate(0, 0.75f * s, -0.5f * s); rotX(-0.3f); frustum(0.5f * s, 0.15f * s, 0.12f * s, 8, {0.75f, 0.75f, 0.75f}); pop();
+            break; }
         case FireKind::Sam: {       // two canisters pointed skyward
             push(); rotX(-0.6f);
             for (int k = -1; k <= 1; k += 2) { push(); translate(0.3f * k * s, 0, 0.6f * s); barrelRing(0.24f * s, 2.0f * s, sec, 8); translate(0, 0, 1.0f * s); barrelRing(0.18f * s, 0.06f * s, dark, 8); pop(); }

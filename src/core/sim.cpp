@@ -40,10 +40,27 @@ int fieldedCount(int n, int f, bool budget) {
 }
 
 int Battle::liveEnemies() const { int n = 0; for (auto& m : mechs) if (m.alive && m.team != 0) n++; return n; }
+int Battle::liveUnits(int kind) const {
+    int n = 0;
+    for (auto& u : units) if (u.alive && u.team != 0 && (kind < 0 || (int)u.kind == kind)) n++;
+    return n;
+}
+
+// ------------------------------------------------------------------ support units
+const UnitDef& unitDef(UnitKind k) {
+    //                         name                hp   speed alt  radius height stealth range  cd    damage
+    static const UnitDef D[UNIT_KINDS] = {
+        {"Tank",                650,  7,    0,   3.6f,  2.8f,  0,      480,  6.0f, 95},   // an older MBT: 105-125 mm gun
+        {"Infantry squad",      150,  3.2f, 0,   4.0f,  1.8f,  0,      280,  1.2f, 1.5f}, // six men; rifles (ATGM: below)
+        {"Stealth helicopter",  280,  34,   34,  4.5f,  3.0f,  150,    520,  8.0f, 80},   // ATGM pair
+        {"Stealth fighter",     220,  150,  70,  5.0f,  2.0f,  110,    450,  12.0f, 90}}; // missile pair per pass
+    return D[(int)k];
+}
+constexpr float SQUAD_ATGM_DMG = 60, SQUAD_ATGM_CD = 9, SQUAD_ATGM_RANGE = 420;
 
 // ------------------------------------------------------------------ sensors
 float Battle::reconLeft(int team) const {
-    if (team < 0 || team > 2 || faction(teamFaction[team]).trait != Trait::Recon) return 0;
+    if (team < 0 || team > 2 || teamFaction[team] < 0 || faction(teamFaction[team]).trait != Trait::Recon) return 0;
     return std::max(0.0f, RECON_REVEAL - time);
 }
 bool Battle::sees(int team, const Mech& t) const {
@@ -51,8 +68,29 @@ bool Battle::sees(int team, const Mech& t) const {
     if (reconLeft(team) > 0) return true;
     float range = (faction(t.design.faction).trait == Trait::Jamming && t.revealT <= 0) ? JAM_RANGE : SENSOR_RANGE;
     for (auto& m : mechs) if (m.alive && m.team == team && std::hypot(m.x - t.x, m.z - t.z) < range) return true;
-    for (auto& g : gunships) if (g.alive && g.team == team && std::hypot(g.pos.x - t.x, g.pos.z - t.z) < range) return true;
+    for (auto& u : units) if (u.alive && u.team == team && std::hypot(u.pos.x - t.x, u.pos.z - t.z) < range) return true;
     return false;
+}
+bool Battle::seesUnit(int team, const Unit& t) const {
+    if (t.team == team) return true;
+    const UnitDef& d = unitDef(t.kind);
+    bool stealthy = d.stealth > 0 && t.revealT <= 0;
+    if (!stealthy && reconLeft(team) > 0) return true;   // the Pact's opening reveal doesn't see stealth aircraft
+    float range = stealthy ? d.stealth : t.kind == UnitKind::Infantry ? INFANTRY_SENSOR : SENSOR_RANGE;
+    for (auto& m : mechs) if (m.alive && m.team == team && len3(V3{m.x, 0, m.z} - V3{t.pos.x, 0, t.pos.z}) < range) return true;
+    for (auto& u : units) if (u.alive && u.team == team && std::hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < range) return true;
+    return false;
+}
+bool Battle::canLock(const Mech& m, const WeaponDef& w, const Unit& u) const {
+    if (!u.alive || u.team == m.team) return false;
+    if (u.seenBy >> m.team & 1) return true;
+    return w.seeker > 0 && std::hypot(u.pos.x - m.x, u.pos.z - m.z) < w.seeker;
+}
+std::string Battle::ownerName(int owner) const {
+    if (owner >= 0 && owner < (int)mechs.size()) return mechs[owner].design.name;
+    int ui = -2 - owner;
+    if (ui >= 0 && ui < (int)units.size()) return std::string("A ") + faction(units[ui].faction).shortName + " " + unitDef(units[ui].kind).name;
+    return "Something";
 }
 
 static void makeMech(Mech& m, const MechDesign& d, int team, bool player, float x, float z, float yaw) {
@@ -83,9 +121,9 @@ static ChassisId pickLegs(Rng& rng, const Unlocks& u) {
 void Battle::init(const BattleConfig& c) {
     cfg = c; rng = Rng(c.seed * 7919 + 13);
     mechs.clear(); shots.clear(); strikes.clear(); aircraft.clear(); fx.clear(); log.clear(); obstacles.clear();
-    fires.clear(); gunships.clear(); time = 0; winner = -1; holdTime = 0; contested = false;
+    fires.clear(); units.clear(); time = 0; winner = -1; holdTime = 0; contested = false;
     bool three = c.enemyFaction2 >= 0 && c.enemyCount2 > 0;
-    teamFaction[0] = c.player.faction; teamFaction[1] = c.enemyFaction; teamFaction[2] = three ? c.enemyFaction2 : c.enemyFaction;
+    teamFaction[0] = c.player.faction; teamFaction[1] = c.enemyFaction; teamFaction[2] = three ? c.enemyFaction2 : -1;
     // starts: the player south, the enemy north, a second enemy east
     spawnX[0] = 0; spawnZ[0] = -cfg.arena * 0.7f;
     spawnX[1] = 0; spawnZ[1] = cfg.arena * 0.65f;
@@ -130,12 +168,31 @@ void Battle::init(const BattleConfig& c) {
     };
     addTeam(1, c.enemyFaction, c.enemyCount, c.enemyUnlocks);
     if (three) addTeam(2, c.enemyFaction2, c.enemyCount2, c.enemyUnlocks2);
-    for (int i = 0; i < c.gunships; i++) {
-        Gunship g; g.team = 1; g.faction = c.enemyFaction;
-        g.pos = {(i - c.gunships * 0.5f) * 40.0f, GUNSHIP_ALT + rng.range(-4, 6), cfg.arena * 0.9f};
-        g.orbit = (i % 2) ? 1.0f : -1.0f; g.cd = rng.range(2, 4);
-        gunships.push_back(g);
-    }
+    // support units with the enemy: tanks and infantry come in with its walkers, aircraft from beyond the edge
+    auto addUnits = [&](UnitKind k, int n) {
+        const UnitDef& d = unitDef(k);
+        for (int i = 0; i < n; i++) {
+            Unit u; u.kind = k; u.team = 1; u.faction = c.enemyFaction; u.hp = u.hpMax = d.hp;
+            u.cd = rng.range(1, d.cooldown); u.cd2 = rng.range(2, SQUAD_ATGM_CD); u.yaw = u.turret = PI;
+            u.orbit = (i % 2) ? 1.0f : -1.0f;
+            float spread = (i - (n - 1) * 0.5f);
+            switch (k) {
+                case UnitKind::Tank: u.pos = {spread * 30 + rng.range(-8, 8), 0, spawnZ[1] + 25 + rng.range(-10, 10)}; break;
+                case UnitKind::Infantry:
+                    u.pos = {spread * 40 + rng.range(-10, 10), 0, spawnZ[1] - 20 + rng.range(-15, 15)};
+                    u.atgm = i % 2 == 0; break;
+                case UnitKind::Heli: u.pos = {spread * 50, d.alt + rng.range(-3, 4), cfg.arena * 0.95f}; break;
+                case UnitKind::Jet: u.pos = {spread * 80, d.alt, cfg.arena * 1.8f + i * 300}; u.cd = rng.range(0, 3); break;
+            }
+            for (auto& o : obstacles) {   // not inside a rock
+                float dx = u.pos.x - o.x, dz = u.pos.z - o.z, dd = std::hypot(dx, dz);
+                if (!isAir(k) && dd < o.r + d.radius + 1 && dd > 1e-3f) { u.pos.x = o.x + dx / dd * (o.r + d.radius + 1); u.pos.z = o.z + dz / dd * (o.r + d.radius + 1); }
+            }
+            units.push_back(u);
+        }
+    };
+    addUnits(UnitKind::Tank, c.tanks); addUnits(UnitKind::Infantry, c.infantry);
+    addUnits(UnitKind::Heli, c.helis); addUnits(UnitKind::Jet, c.jets);
 }
 
 // ------------------------------------------------------------------ damage
@@ -148,7 +205,7 @@ static void killMech(Battle& b, Mech& m, int killer);
 
 static void damageMech(Battle& b, Mech& m, float dmg, V3 from, int owner, FireKind kind) {
     if (!m.alive) return;
-    if (owner >= 0 && owner < (int)b.mechs.size()) b.mechs[owner].damageDealt += dmg;   // (-1: a gunship)
+    if (owner >= 0 && owner < (int)b.mechs.size()) b.mechs[owner].damageDealt += dmg;   // (< 0: a support unit)
     m.sinceHit = 0;
     // shields first: lasers burn through them, kinetic rounds glance off
     if (m.shield > 0) {
@@ -195,7 +252,7 @@ static void killMech(Battle& b, Mech& m, int killer) {
     static const float fire[3] = {1.0f, 0.6f, 0.2f};
     spawnFx(b, FxKind::Explosion, {m.x, c.hullY, m.z}, c.radius * 1.8f, fire);
     spawnFx(b, FxKind::Wreck, {m.x, 0, m.z}, c.radius, nullptr);
-    std::string kn = killer >= 0 && killer < (int)b.mechs.size() ? b.mechs[killer].design.name : "A gunship";
+    std::string kn = b.ownerName(killer);
     if (killer >= 0 && killer < (int)b.mechs.size()) b.mechs[killer].kills++;
     b.log.push_back(kn + " destroyed " + m.design.name);
     // unstable reactors: Tahaluf wrecks take their neighbours with them
@@ -221,20 +278,53 @@ static void addFire(Battle& b, V3 p, float strength, int owner, int team) {
     b.fires.push_back(f);
 }
 
+// support units: tanks have armour (lasers do less), infantry shrug off overkill rounds, aircraft just take it
+static void damageUnit(Battle& b, Unit& u, float dmg, int owner, FireKind kind) {
+    if (!u.alive) return;
+    float mul = 1;
+    if (u.kind == UnitKind::Tank) mul = vsArmor(kind);
+    else if (u.kind == UnitKind::Infantry && (kind == FireKind::Rail || kind == FireKind::Beam)) mul = 0.6f;
+    dmg *= mul;
+    if (owner >= 0 && owner < (int)b.mechs.size()) b.mechs[owner].damageDealt += dmg;
+    u.hp -= dmg; u.hitFlash = 0.15f;
+    if (u.hp > 0) return;
+    u.alive = false; u.hp = 0;
+    static const float c[3] = {1, 0.6f, 0.2f};
+    const UnitDef& d = unitDef(u.kind);
+    if (u.kind != UnitKind::Infantry) {
+        spawnFx(b, FxKind::Explosion, u.pos + V3{0, d.height * 0.5f, 0}, isAir(u.kind) ? 5.0f : 4.0f, c);
+        spawnFx(b, FxKind::Wreck, {u.pos.x, 0, u.pos.z}, u.kind == UnitKind::Tank ? 3.0f : 2.5f, nullptr);
+    }
+    if (owner >= 0 && owner < (int)b.mechs.size()) b.mechs[owner].unitKills++;
+    std::string what = std::string(faction(u.faction).shortName) + " " + (u.kind == UnitKind::Infantry ? "infantry squad" : d.name);
+    b.log.push_back(isAir(u.kind) ? what + " shot down" : b.ownerName(owner) + " destroyed a " + what);
+}
+
 static void explode(Battle& b, V3 p, float splash, float dmg, int owner, int team, FireKind kind, float fire = 0) {
     static const float orange[3] = {1.0f, 0.65f, 0.25f}, green[3] = {0.55f, 1.0f, 0.45f};
     spawnFx(b, FxKind::Explosion, p, splash * 0.6f + 0.6f, kind == FireKind::Plasma ? green : orange);
     addFire(b, p, fire, owner, team);
     if (splash <= 0) return;
     for (auto& o : b.mechs) {
-        if (!o.alive || o.team == team) continue;
+        if (!o.alive || o.team == team || kind == FireKind::Flak) continue;
         float d = std::hypot(o.x - p.x, o.z - p.z) - chassisOf(o.design).radius;
         if (d < splash) {
             damageMech(b, o, dmg * (1.0f - std::max(0.0f, d) / splash * 0.7f), p, owner, kind);
             if (kind == FireKind::Plasma) o.heat += 35;   // plasma heats a walker through its armour
         }
     }
-    for (auto& g : b.gunships) if (g.alive && g.team != team && len3(g.pos - p) < splash + GUNSHIP_RADIUS) { g.hp -= dmg * 0.5f; g.hitFlash = 0.15f; }
+    for (auto& u : b.units) {
+        if (!u.alive || u.team == team) continue;
+        const UnitDef& d = unitDef(u.kind);
+        if (isAir(u.kind)) {   // bursts near an aircraft (flak is made for this)
+            float dd = len3(u.pos - p) - d.radius;
+            if (dd < splash) damageUnit(b, u, dmg * (kind == FireKind::Flak ? 1.0f : 0.5f) * (1.0f - std::max(0.0f, dd) / splash * 0.6f), owner, kind);
+        } else if (kind != FireKind::Flak) {
+            float dd = std::hypot(u.pos.x - p.x, u.pos.z - p.z) - d.radius;
+            // infantry in the open suffer most from blast
+            if (dd < splash && p.y < d.height + splash) damageUnit(b, u, dmg * (u.kind == UnitKind::Infantry ? 1.4f : 1.0f) * (1.0f - std::max(0.0f, dd) / splash * 0.7f), owner, kind);
+        }
+    }
 }
 
 // ------------------------------------------------------------------ firing
@@ -251,13 +341,23 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
             if (dist > d.range || std::fabs(wrapPi(std::atan2(dx, dz) - m.torsoYaw)) > 0.8f) continue;
             if (dist < bd) { bd = dist; best = &o; }
         }
+        Unit* bu = nullptr;   // or a tank / squad in reach, if nearer
+        for (auto& u : b.units) {
+            if (!u.alive || u.team == m.team || isAir(u.kind)) continue;
+            float dx = u.pos.x - m.x, dz = u.pos.z - m.z, dist = std::hypot(dx, dz) - R - unitDef(u.kind).radius;
+            if (dist > d.range || std::fabs(wrapPi(std::atan2(dx, dz) - m.torsoYaw)) > 0.8f) continue;
+            if (dist < bd) { bd = dist; bu = &u; best = nullptr; }
+        }
         w.cooldown = d.cooldown;
         m.heat += d.heat;
+        static const float c[3] = {1, 0.9f, 0.6f};
         if (best) {
-            static const float c[3] = {1, 0.9f, 0.6f};
             V3 hp = {(m.x + best->x) * 0.5f, chassisOf(best->design).hullY, (m.z + best->z) * 0.5f};
             damageMech(b, *best, d.damage * damageMul(t, d.kind), {m.x, 0, m.z}, m.id, d.kind);
             spawnFx(b, FxKind::Melee, hp, 2.5f, c);
+        } else if (bu) {
+            spawnFx(b, FxKind::Melee, {(m.x + bu->pos.x) * 0.5f, 1.5f, (m.z + bu->pos.z) * 0.5f}, 2.5f, c);
+            damageUnit(b, *bu, d.damage * damageMul(t, d.kind), m.id, d.kind);
         }
         return;
     }
@@ -266,7 +366,7 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
     float yaw = std::atan2(dir.x, dir.z);
     float off = wrapPi(yaw - m.torsoYaw);
     float lim = 0.22f;
-    if (std::fabs(off) > lim && d.kind != FireKind::Sam) {   // (SAM canisters launch upward and turn: any direction)
+    if (std::fabs(off) > lim && !isAntiAir(d.kind)) {   // (anti-air mounts slew on their own: any direction)
         yaw = m.torsoYaw + (off > 0 ? lim : -lim);
         float h = std::sqrt(dir.x * dir.x + dir.z * dir.z);
         dir = {std::sin(yaw) * h, dir.y, std::cos(yaw) * h};
@@ -300,18 +400,28 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
                     float dd2 = std::hypot(o.x - aim.x, o.z - aim.z);
                     if (dd2 < bd && dd2 < 45) { bd = dd2; p.target = o.id; }
                 }
+                for (int ui = 0; ui < (int)b.units.size(); ui++) {   // tanks, squads and helicopters can be locked too
+                    const Unit& u = b.units[ui];
+                    if (!u.alive || u.team == m.team || u.kind == UnitKind::Jet || !(u.seenBy >> m.team & 1)) continue;
+                    float dd2 = std::hypot(u.pos.x - aim.x, u.pos.z - aim.z);
+                    if (dd2 < bd && dd2 < 45) { bd = dd2; p.target = -1; p.targetUnit = ui; }
+                }
                 break; }
-            case FireKind::Sam: {   // hunts the enemy gunship nearest the aim
-                p.kind = ProjKind::Missile; p.antiAir = true; p.homing = d.homing; p.gravity = 0;
+            case FireKind::Sam: {   // hunts the enemy aircraft nearest the aim that it can lock
+                p.kind = ProjKind::Missile; p.antiAir = true; p.homing = d.homing; p.gravity = 0; p.seekerTier = d.tier;
                 pitch = std::max(pitch, 0.35f) + b.rng.gauss() * 0.05f; ya += b.rng.gauss() * 0.08f;
                 p.life = d.range / d.speed * 1.8f;
                 float bd = 1e9f;
-                for (int gi = 0; gi < (int)b.gunships.size(); gi++) {
-                    const Gunship& g = b.gunships[gi];
-                    if (!g.alive || g.team == m.team) continue;
-                    float dd2 = std::hypot(g.pos.x - aim.x, g.pos.z - aim.z);
-                    if (dd2 < bd) { bd = dd2; p.target = gi; }
+                for (int ui = 0; ui < (int)b.units.size(); ui++) {
+                    const Unit& u = b.units[ui];
+                    if (!isAir(u.kind) || !b.canLock(m, d, u)) continue;
+                    float dd2 = len3(u.pos - aim);
+                    if (dd2 < bd) { bd = dd2; p.targetUnit = ui; }
                 }
+                break; }
+            case FireKind::Flak: {  // time-fused shells: burst where the aircraft is (or near one on the way)
+                p.kind = ProjKind::Bullet; p.antiAir = true;
+                p.life = std::min(len3(aim - mp) / speed, d.range / speed) * b.rng.range(0.97f, 1.03f);
                 break; }
             case FireKind::Grenade: {
                 p.kind = ProjKind::Shell; p.gravity = GRAV; p.lobbed = true;
@@ -401,18 +511,52 @@ static bool lineBlocked(Battle& b, V3 a, V3 c) {
     return false;
 }
 
-// shoot SAMs at the nearest enemy gunship in reach
+// anti-air: SAMs at the nearest aircraft they can lock; flak leads its target
 static void aiAntiAir(Battle& b, Mech& m) {
     for (auto& w : m.weapons) {
-        if (w.def->kind != FireKind::Sam || w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0) continue;
-        const Gunship* best = nullptr; float bd = 1e9f;
-        for (auto& g : b.gunships) {
-            if (!g.alive || g.team == m.team) continue;
-            float d = std::hypot(g.pos.x - m.x, g.pos.z - m.z);
-            if (d < bd && d < w.def->range * 0.8f) { bd = d; best = &g; }
+        if (!isAntiAir(w.def->kind) || w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0) continue;
+        const Unit* best = nullptr; float bd = 1e9f;
+        for (auto& u : b.units) {
+            if (!isAir(u.kind) || !b.canLock(m, *w.def, u)) continue;
+            float d = len3(u.pos - V3{m.x, chassisOf(m.design).hullY, m.z});
+            if (d < bd && d < w.def->range * 0.85f) { bd = d; best = &u; }
         }
-        if (best) fireWeapon(b, m, w, best->pos);
+        if (!best) continue;
+        V3 aim = best->pos;
+        if (w.def->kind == FireKind::Flak) {   // lead it; a fast mover's next position is a guess
+            float sp = len3(best->vel) * 0.1f;
+            aim = aim + best->vel * (bd / w.def->speed) + V3{b.rng.gauss() * sp, b.rng.gauss() * sp * 0.5f, b.rng.gauss() * sp};
+        }
+        fireWeapon(b, m, w, aim);
     }
+}
+
+// what a walker fights: the nearest enemy walker it can see, unless a tank or squad is much closer; with no ground
+// target, a helicopter in sight (guns can hit one; jets are for anti-air)
+struct AiTarget { float x = 0, z = 0, y = 0, vx = 0, vz = 0, radius = 1; bool air = false; };
+static bool pickTarget(Battle& b, Mech& m, AiTarget& t) {
+    Mech* foe = nearestFoe(b, m);
+    float md = foe ? std::hypot(foe->x - m.x, foe->z - m.z) : 1e9f;
+    const Unit* gu = nullptr; const Unit* au = nullptr; float gd = 1e9f, ad = 1e9f;
+    for (auto& u : b.units) {
+        if (!u.alive || u.team == m.team || !(u.seenBy >> m.team & 1)) continue;
+        float d = std::hypot(u.pos.x - m.x, u.pos.z - m.z);
+        if (!isAir(u.kind)) { if (d < gd) { gd = d; gu = &u; } }
+        else if (u.kind == UnitKind::Heli && d < ad) { ad = d; au = &u; }
+    }
+    auto fromUnit = [&](const Unit& u) {
+        const UnitDef& d = unitDef(u.kind);
+        t.x = u.pos.x; t.z = u.pos.z; t.vx = u.vel.x; t.vz = u.vel.z; t.radius = d.radius;
+        t.y = isAir(u.kind) ? u.pos.y : d.height * 0.5f; t.air = isAir(u.kind);
+    };
+    if (gu && (!foe || gd < md * 0.6f || gd < 90)) { fromUnit(*gu); return true; }
+    if (foe) {
+        const Chassis& fc = chassisOf(foe->design);
+        t.x = foe->x; t.z = foe->z; t.vx = foe->vx; t.vz = foe->vz; t.y = fc.hullY; t.radius = fc.radius; t.air = false;
+        return true;
+    }
+    if (au) { fromUnit(*au); return true; }
+    return false;
 }
 
 // no enemy in sensor range: go where one was last seen, else take the middle (the hold zone), else sweep toward
@@ -438,11 +582,10 @@ static void aiSearch(Battle& b, Mech& m, float dt) {
 
 static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
     aiAntiAir(b, m);
-    Mech* foe = nearestFoe(b, m);
-    if (foe) { m.lastX = foe->x; m.lastZ = foe->z; m.lastT = b.time; }
-    if (!foe) { aiSearch(b, m, dt); return; }
-    const Chassis& fc = chassisOf(foe->design);
-    float dx = foe->x - m.x, dz = foe->z - m.z, dist = std::hypot(dx, dz);
+    AiTarget foe;
+    if (!pickTarget(b, m, foe)) { aiSearch(b, m, dt); return; }
+    if (!foe.air) { m.lastX = foe.x; m.lastZ = foe.z; m.lastT = b.time; }
+    float dx = foe.x - m.x, dz = foe.z - m.z, dist = std::hypot(dx, dz);
     float toFoe = std::atan2(dx, dz);
     m.strafeTimer -= dt;
     if (m.strafeTimer <= 0) { m.strafeDir = b.rng.chance(0.5f) ? 1.0f : -1.0f; m.strafeTimer = b.rng.range(1.5f, 4.0f); }
@@ -472,17 +615,19 @@ static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
         m.errTimer = b.rng.range(0.4f, 1.0f);
     }
     // fire what is in range, in arc, with a clear line
-    V3 tp = {foe->x + foe->vx * 0.35f, fc.hullY, foe->z + foe->vz * 0.35f};
+    V3 tp = {foe.x + foe.vx * 0.35f, foe.y, foe.z + foe.vz * 0.35f};
     V3 aim = {tp.x + std::cos(toFoe) * m.aimErrYaw * dist, tp.y, tp.z - std::sin(toFoe) * m.aimErrYaw * dist};
     // support calls (none since the balance reset; kept for later): aim where the target will be when it lands
     if (dist > 80 && dist < 600 && b.rng.chance(dt * 0.5f * diffScale)) {
-        V3 lead = {foe->x + foe->vx * ORBITAL_DELAY * 0.6f, 0, foe->z + foe->vz * ORBITAL_DELAY * 0.6f};
-        if (!b.callOrbital(m, lead)) b.callAir(m, {foe->x, 0, foe->z});
+        V3 lead = {foe.x + foe.vx * ORBITAL_DELAY * 0.6f, 0, foe.z + foe.vz * ORBITAL_DELAY * 0.6f};
+        if (!b.callOrbital(m, lead)) b.callAir(m, {foe.x, 0, foe.z});
     }
     for (auto& w : m.weapons) {
-        if (w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0 || w.def->kind == FireKind::Sam) continue;
+        if (w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0 || isAntiAir(w.def->kind)) continue;
+        if (foe.air && isLobbed(w.def->kind)) continue;
         if (w.def->kind == FireKind::Melee) {   // only when it can reach
-            float reach = w.def->range + chassisOf(m.design).radius + fc.radius;
+            if (foe.air) continue;
+            float reach = w.def->range + chassisOf(m.design).radius + foe.radius;
             if (dist < reach && std::fabs(rel) < 0.7f) fireWeapon(b, m, w, aim);
             continue;
         }
@@ -505,9 +650,9 @@ static void playerThink(Battle& b, Mech& m, float dt, const PlayerInput& in) {
     for (auto& w : m.weapons) {
         bool want = w.group == 2 ? in.fire2 : in.fire1;
         if (!want || w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0) continue;
-        if (w.def->kind == FireKind::Sam) {   // SAMs only launch with an enemy aircraft in reach (no wasted missiles)
+        if (w.def->kind == FireKind::Sam) {   // SAMs only launch with an aircraft they can lock in reach (no wasted missiles)
             bool any = false;
-            for (auto& g : b.gunships) if (g.alive && g.team != m.team && std::hypot(g.pos.x - m.x, g.pos.z - m.z) < w.def->range) any = true;
+            for (auto& u : b.units) if (isAir(u.kind) && b.canLock(m, *w.def, u) && std::hypot(u.pos.x - m.x, u.pos.z - m.z) < w.def->range) any = true;
             if (!any) continue;
         }
         V3 aim = in.hasAim ? in.aimPoint : V3{m.x + std::sin(m.torsoYaw) * 200, chassisOf(m.design).hullY, m.z + std::cos(m.torsoYaw) * 200};
@@ -570,6 +715,124 @@ static void stepSupport(Battle& b, float dt) {
 }
 
 // ------------------------------------------------------------------ the step
+// ------------------------------------------------------------------ support units
+static void unitShot(Battle& b, Unit& u, int ui, V3 from, V3 to, float speed, float dmg, float spread, ProjKind pk, FireKind src,
+                     float homing, int target, float life) {
+    Projectile p; p.owner = -2 - ui; p.team = u.team; p.pos = p.prev = from;
+    V3 dir = norm3(to - from);
+    dir.x += b.rng.gauss() * spread; dir.y += b.rng.gauss() * spread * 0.5f; dir.z += b.rng.gauss() * spread;
+    p.vel = norm3(dir) * speed; p.damage = dmg; p.life = life; p.kind = pk; p.src = src; p.homing = homing; p.target = target;
+    if (pk == ProjKind::Missile) { p.color[0] = 0.9f; p.color[1] = 0.9f; p.color[2] = 0.9f; }
+    else { p.color[0] = 1; p.color[1] = 0.8f; p.color[2] = 0.4f; }
+    b.shots.push_back(p);
+}
+static void pushOutOfRocks(Battle& b, Unit& u) {
+    float R = unitDef(u.kind).radius;
+    for (auto& o : b.obstacles) {
+        float dx = u.pos.x - o.x, dz = u.pos.z - o.z, d = std::hypot(dx, dz), minD = o.r * 0.9f + R * 0.8f;
+        if (d < minD && d > 1e-3f) { u.pos.x = o.x + dx / d * minD; u.pos.z = o.z + dz / d * minD; }
+    }
+}
+// steer a ground unit toward a heading, round the rocks in its way
+static float steerAround(Battle& b, const Unit& u, float want) {
+    float vx = std::sin(want), vz = std::cos(want), R = unitDef(u.kind).radius;
+    for (auto& o : b.obstacles) {
+        float ox = o.x - u.pos.x, oz = o.z - u.pos.z, od = std::hypot(ox, oz), reach = o.r + R + 10;
+        if (od < reach && od > 0.01f && (ox * vx + oz * vz) > 0) { float k = (1 - od / reach) * 1.5f; vx -= ox / od * k; vz -= oz / od * k; }
+    }
+    return std::atan2(vx, vz);
+}
+static void stepUnit(Battle& b, Unit& u, int ui, float dt) {
+    const UnitDef& d = unitDef(u.kind);
+    if (u.hitFlash > 0) u.hitFlash -= dt;
+    if (u.revealT > 0) u.revealT -= dt;
+    u.cd -= dt; u.cd2 -= dt;
+    // the nearest walker of another team its side can see; with none, head for the player's start
+    Mech* tgt = nullptr; float bd = 1e9f;
+    for (auto& m : b.mechs) {
+        if (!m.alive || m.team == u.team || !(m.seenBy >> u.team & 1)) continue;
+        float dd = std::hypot(m.x - u.pos.x, m.z - u.pos.z);
+        if (dd < bd) { bd = dd; tgt = &m; }
+    }
+    float tx = tgt ? tgt->x : b.spawnX[0], tz = tgt ? tgt->z : b.spawnZ[0];
+    float toT = std::atan2(tx - u.pos.x, tz - u.pos.z), dist = std::hypot(tx - u.pos.x, tz - u.pos.z);
+    V3 tp = tgt ? V3{tgt->x, chassisOf(tgt->design).hullY, tgt->z} : V3{tx, 3, tz};
+    switch (u.kind) {
+        case UnitKind::Tank: {
+            float fwd = (!tgt && dist > 40) || (tgt && dist > 360) ? 1.0f : 0.0f;
+            float want = fwd > 0 ? steerAround(b, u, toT) : u.yaw;
+            u.yaw = turnToward(u.yaw, want, 0.7f * dt);
+            float sp = d.speed * fwd * (std::fabs(wrapPi(want - u.yaw)) < 0.6f ? 1.0f : 0.3f);
+            u.vel = {std::sin(u.yaw) * sp, 0, std::cos(u.yaw) * sp};
+            u.pos = u.pos + u.vel * dt;
+            pushOutOfRocks(b, u);
+            u.turret = turnToward(u.turret, toT, 0.9f * dt);
+            V3 muzzle = {u.pos.x + std::sin(u.turret) * 4.5f, 2.3f, u.pos.z + std::cos(u.turret) * 4.5f};
+            if (tgt && u.cd <= 0 && dist < d.range && std::fabs(wrapPi(u.turret - toT)) < 0.04f && !lineBlocked(b, muzzle, tp)) {
+                u.cd = d.cooldown;
+                V3 lead = tp + V3{tgt->vx, 0, tgt->vz} * (dist / 900.0f);
+                unitShot(b, u, ui, muzzle, lead, 900, d.damage, 0.006f, ProjKind::Bullet, FireKind::Bullet, 0, -1, d.range / 900 * 1.3f);
+                static const float mc[3] = {1, 0.8f, 0.4f};
+                spawnFx(b, FxKind::Muzzle, muzzle, 1.6f, mc);
+            }
+            break; }
+        case UnitKind::Infantry: {
+            float fwd = (!tgt && dist > 40) || (tgt && dist > 230) ? 1.0f : 0.0f;
+            float want = fwd > 0 ? steerAround(b, u, toT) : toT;
+            u.yaw = turnToward(u.yaw, want, 2.0f * dt);
+            u.vel = {std::sin(u.yaw) * d.speed * fwd, 0, std::cos(u.yaw) * d.speed * fwd};
+            u.pos = u.pos + u.vel * dt;
+            pushOutOfRocks(b, u);
+            V3 from = u.pos + V3{0, 1.3f, 0};
+            if (tgt && u.cd <= 0 && dist < d.range) {   // rifles and machine guns: a scratch on a walker
+                u.cd = d.cooldown;
+                for (int k = 0; k < 3; k++) unitShot(b, u, ui, from, tp, 600, d.damage, 0.03f, ProjKind::Bullet, FireKind::Bullet, 0, -1, 0.6f);
+            }
+            if (u.atgm && tgt && u.cd2 <= 0 && dist < SQUAD_ATGM_RANGE && !lineBlocked(b, from, tp)) {   // the squad's ATGM team
+                u.cd2 = SQUAD_ATGM_CD;
+                unitShot(b, u, ui, from + V3{0, 1, 0}, tp + V3{0, 6, 0}, 150, SQUAD_ATGM_DMG, 0.02f, ProjKind::Missile, FireKind::Missile, 2.5f, tgt->id, SQUAD_ATGM_RANGE / 150 * 1.6f);
+            }
+            break; }
+        case UnitKind::Heli: {   // stand off and fire ATGM pairs
+            float dx = u.pos.x - tx, dz = u.pos.z - tz, dd = std::max(1.0f, std::hypot(dx, dz));
+            float a = std::atan2(dx / dd, dz / dd) + u.orbit * 0.35f;
+            float R = tgt ? 300.0f : 60.0f;
+            V3 want = {tx + std::sin(a) * R, d.alt, tz + std::cos(a) * R};
+            V3 dv = want - u.pos; dv.y = 0;
+            V3 vel = norm3(dv) * (len3(dv) > 5 ? d.speed : 0.0f);
+            float k = std::min(1.0f, dt * 1.5f);
+            u.vel = u.vel * (1 - k) + vel * k;
+            u.pos = u.pos + u.vel * dt;
+            u.pos.y += (d.alt - u.pos.y) * dt;
+            u.yaw = turnToward(u.yaw, toT, 1.5f * dt);
+            if (tgt && u.cd <= 0 && dist < d.range) {
+                u.cd = d.cooldown; u.revealT = 3;   // firing gives it away
+                for (int s = -1; s <= 1; s += 2) {
+                    V3 from = u.pos + V3{std::cos(u.yaw) * 2.5f * s, -1.2f, -std::sin(u.yaw) * 2.5f * s};
+                    unitShot(b, u, ui, from, tp, 170, d.damage, 0.02f, ProjKind::Missile, FireKind::Missile, 2.0f, tgt->id, d.range / 170 * 1.6f);
+                }
+            }
+            break; }
+        case UnitKind::Jet: {    // attack runs: line up, fire a missile pair, extend, turn back
+            float want = u.yaw;
+            float lim = b.cfg.arena * 2.0f;
+            if (std::fabs(u.pos.x) > lim || std::fabs(u.pos.z) > lim) want = std::atan2(-u.pos.x, -u.pos.z);
+            else if (u.cd < d.cooldown - 5) want = toT;   // (for 5 s after a pass it keeps going)
+            u.yaw = turnToward(u.yaw, want, 0.75f * dt);
+            u.vel = {std::sin(u.yaw) * d.speed, 0, std::cos(u.yaw) * d.speed};
+            u.pos = u.pos + u.vel * dt; u.pos.y = d.alt;
+            if (tgt && u.cd <= 0 && dist < d.range && std::fabs(wrapPi(toT - u.yaw)) < 0.2f) {
+                u.cd = d.cooldown; u.revealT = 3;
+                for (int s = -1; s <= 1; s += 2) {
+                    V3 from = u.pos + V3{std::cos(u.yaw) * 3.0f * s, -1.0f, -std::sin(u.yaw) * 3.0f * s};
+                    unitShot(b, u, ui, from, tp, 280, d.damage, 0.01f, ProjKind::Missile, FireKind::Missile, 2.5f, tgt->id, 3.5f);
+                }
+            }
+            break; }
+    }
+    if (!isAir(u.kind)) { u.pos.x = std::clamp(u.pos.x, -b.cfg.arena, b.cfg.arena); u.pos.z = std::clamp(u.pos.z, -b.cfg.arena, b.cfg.arena); }
+}
+
 void Battle::step(float dt, const PlayerInput& in) {
     if (winner >= 0) return;
     time += dt;
@@ -580,6 +843,11 @@ void Battle::step(float dt, const PlayerInput& in) {
         m.seenBy = 0;
         if (!m.alive) continue;
         for (int t = 0; t < 3; t++) if (sees(t, m)) m.seenBy |= 1u << t;
+    }
+    for (auto& u : units) {
+        u.seenBy = 0;
+        if (!u.alive) continue;
+        for (int t = 0; t < 3; t++) if (seesUnit(t, u)) u.seenBy |= 1u << t;
     }
     for (auto& m : mechs) {
         if (!m.alive) continue;
@@ -611,50 +879,15 @@ void Battle::step(float dt, const PlayerInput& in) {
         damageMech(*this, m, 3.0f * hot->strength * dt, hot->pos, hot->owner, FireKind::Plasma);
     }
     fires.erase(std::remove_if(fires.begin(), fires.end(), [](const Fire& f) { return f.t <= 0; }), fires.end());
-    // gunships: fly to the nearest walker of another team, circle it and strafe it
-    for (auto& g : gunships) {
-        if (!g.alive) continue;
-        if (g.hitFlash > 0) g.hitFlash -= dt;
-        if (g.hp <= 0) {
-            g.alive = false;
-            static const float c[3] = {1, 0.6f, 0.2f};
-            spawnFx(*this, FxKind::Explosion, g.pos, 5, c);
-            spawnFx(*this, FxKind::Wreck, {g.pos.x, 0, g.pos.z}, 3, nullptr);
-            log.push_back(std::string(faction(g.faction).shortName) + " gunship shot down");
-            continue;
-        }
-        Mech* tgt = nullptr; float bd = 1e9f;
-        for (auto& m : mechs) if (m.alive && m.team != g.team) { float d = std::hypot(m.x - g.pos.x, m.z - g.pos.z); if (d < bd) { bd = d; tgt = &m; } }
-        V3 want = g.pos;
-        if (tgt) {
-            float dx = g.pos.x - tgt->x, dz = g.pos.z - tgt->z, d = std::max(1.0f, std::hypot(dx, dz));
-            float ox = dx / d, oz = dz / d;
-            // a point on a 110 m circle round the target, a little ahead of where it is now
-            float a = std::atan2(ox, oz) + g.orbit * 0.5f;
-            want = {tgt->x + std::sin(a) * 110, GUNSHIP_ALT, tgt->z + std::cos(a) * 110};
-        }
-        V3 dv = want - g.pos; dv.y = 0;
-        V3 vel = norm3(dv) * GUNSHIP_SPEED;
-        g.vel = g.vel * (1 - std::min(1.0f, dt * 1.5f)) + vel * std::min(1.0f, dt * 1.5f);
-        g.pos = g.pos + g.vel * dt;
-        g.pos.y += (GUNSHIP_ALT - g.pos.y) * dt;
-        g.pos.x = std::clamp(g.pos.x, -cfg.arena, cfg.arena); g.pos.z = std::clamp(g.pos.z, -cfg.arena, cfg.arena);
-        if (tgt) g.yaw = std::atan2(tgt->x - g.pos.x, tgt->z - g.pos.z);
-        g.cd -= dt;
-        if (tgt && g.cd <= 0 && bd < 260) {   // a burst of cannon fire
-            g.cd = 2.6f;
-            V3 aimp = {tgt->x, chassisOf(tgt->design).hullY, tgt->z};
-            for (int k = 0; k < 6; k++) {
-                Projectile p; p.owner = -1; p.team = g.team; p.pos = p.prev = g.pos + V3{0, -2, 0};
-                V3 dir = norm3(aimp - p.pos);
-                dir.x += rng.gauss() * 0.03f; dir.z += rng.gauss() * 0.03f; dir.y += rng.gauss() * 0.02f;
-                p.vel = norm3(dir) * 420; p.damage = 8; p.life = 1.5f; p.kind = ProjKind::Bullet; p.src = FireKind::Bullet;
-                p.color[0] = 1; p.color[1] = 0.8f; p.color[2] = 0.4f;
-                shots.push_back(p);
-            }
-            static const float mc[3] = {1, 0.8f, 0.4f};
-            spawnFx(*this, FxKind::Muzzle, g.pos + V3{0, -2, 0}, 0.8f, mc);
-        }
+    // support units
+    for (int i = 0; i < (int)units.size(); i++) if (units[i].alive) stepUnit(*this, units[i], i, dt);
+    // walkers stepping on infantry
+    for (auto& m : mechs) {
+        if (!m.alive) continue;
+        float R = chassisOf(m.design).radius * 0.9f + 2;
+        for (auto& u : units)
+            if (u.alive && u.kind == UnitKind::Infantry && u.team != m.team && std::hypot(u.pos.x - m.x, u.pos.z - m.z) < R)
+                damageUnit(*this, u, CRUSH_DPS * dt, m.id, FireKind::Melee);
     }
     // projectiles
     for (auto& p : shots) {
@@ -662,8 +895,21 @@ void Battle::step(float dt, const PlayerInput& in) {
         p.prev = p.pos;
         bool steer = false; V3 tpos;
         float homing = p.homing;
-        if (p.kind == ProjKind::Missile && p.antiAir && p.target >= 0 && p.target < (int)gunships.size() && gunships[p.target].alive) {
-            steer = true; tpos = gunships[p.target].pos;
+        if (p.kind == ProjKind::Missile && p.targetUnit >= 0 && p.targetUnit < (int)units.size() && units[p.targetUnit].alive) {
+            Unit& u = units[p.targetUnit];
+            steer = true; tpos = u.pos + V3{0, isAir(u.kind) ? 0 : unitDef(u.kind).height * 0.5f, 0};
+            if (isAir(u.kind)) tpos = tpos + u.vel * std::min(2.0f, len3(tpos - p.pos) / std::max(1.0f, len3(p.vel)));   // lead it
+            // aircraft pop flares at a missile closing in; better seekers are fooled less
+            if (isAir(u.kind) && !p.decoyChecked && len3(tpos - p.pos) < FLARE_RANGE) {
+                p.decoyChecked = true;
+                static const float JET[5] = {0.75f, 0.75f, 0.5f, 0.4f, 0.12f}, HELI[5] = {0.35f, 0.35f, 0.25f, 0.15f, 0.05f};
+                int t = std::clamp(p.seekerTier, 1, 4);
+                if (rng.chance(u.kind == UnitKind::Jet ? JET[t] : HELI[t])) {
+                    p.targetUnit = -1; steer = false;
+                    static const float fl[3] = {1, 0.95f, 0.8f};
+                    for (int k = 0; k < 3; k++) spawnFx(*this, FxKind::Spark, u.pos + V3{rng.range(-4, 4), -2.0f - k, rng.range(-4, 4)}, 1.2f, fl);
+                }
+            }
         } else if (p.kind == ProjKind::Missile && !p.antiAir && p.target >= 0 && mechs[p.target].alive) {
             const Mech& t = mechs[p.target];
             steer = true; tpos = {t.x, chassisOf(t.design).hullY, t.z};
@@ -702,24 +948,43 @@ void Battle::step(float dt, const PlayerInput& in) {
             }
         }
         if (hit) { p.dead = true; continue; }
-        // gunships: anything flying straight can hit one (shells lobbed over cover pass under)
+        // aircraft: anything flying straight can hit one (shells lobbed over cover pass under); flak bursts close by
         if (!p.lobbed) {
-            for (auto& g : gunships) {
-                if (!g.alive || g.team == p.team) continue;
+            for (auto& u : units) {
+                if (!u.alive || u.team == p.team || !isAir(u.kind)) continue;
+                const UnitDef& ud = unitDef(u.kind);
                 V3 d = p.pos - p.prev; float l2 = d.x * d.x + d.y * d.y + d.z * d.z;
-                float t = l2 > 1e-6f ? std::clamp(((g.pos.x - p.prev.x) * d.x + (g.pos.y - p.prev.y) * d.y + (g.pos.z - p.prev.z) * d.z) / l2, 0.0f, 1.0f) : 0;
+                float t = l2 > 1e-6f ? std::clamp(((u.pos.x - p.prev.x) * d.x + (u.pos.y - p.prev.y) * d.y + (u.pos.z - p.prev.z) * d.z) / l2, 0.0f, 1.0f) : 0;
                 V3 c = p.prev + d * t;
-                if (len3(c - g.pos) < GUNSHIP_RADIUS + (p.antiAir ? 2.5f : 0)) {
+                float reach = ud.radius + (p.antiAir ? 2.5f : 0) + (p.src == FireKind::Flak ? 4.0f : 0);
+                if (len3(c - u.pos) < reach) {
                     p.pos = c;
-                    g.hp -= p.damage; g.hitFlash = 0.15f;
                     static const float sp[3] = {1, 0.8f, 0.4f};
-                    spawnFx(*this, p.splash > 0 ? FxKind::Explosion : FxKind::Spark, c, p.splash > 0 ? 2.0f : 0.8f, sp);
+                    if (p.src == FireKind::Flak) explode(*this, c, p.splash, p.damage, p.owner, p.team, p.src);
+                    else { damageUnit(*this, u, p.damage, p.owner, p.src); spawnFx(*this, p.splash > 0 ? FxKind::Explosion : FxKind::Spark, c, p.splash > 0 ? 2.0f : 0.8f, sp); }
                     hit = true; break;
                 }
             }
             if (hit) { p.dead = true; continue; }
         }
-        if (p.antiAir) continue;   // SAMs pass walkers by
+        if (p.antiAir) continue;   // anti-air passes walkers and ground units by
+        // tanks and infantry (a squad is spread out: only the middle of it stops a round)
+        for (auto& u : units) {
+            if (!u.alive || u.team == p.team || isAir(u.kind)) continue;
+            const UnitDef& ud = unitDef(u.kind);
+            float rr = u.kind == UnitKind::Tank ? ud.radius * 0.9f : 2.0f;
+            float dx = p.pos.x - p.prev.x, dz = p.pos.z - p.prev.z, l2 = dx * dx + dz * dz;
+            float t = l2 > 1e-6f ? std::clamp(((u.pos.x - p.prev.x) * dx + (u.pos.z - p.prev.z) * dz) / l2, 0.0f, 1.0f) : 0;
+            float px = p.prev.x + dx * t, pz = p.prev.z + dz * t, py = p.prev.y + (p.pos.y - p.prev.y) * t;
+            if (std::hypot(px - u.pos.x, pz - u.pos.z) < rr && py >= 0 && py <= ud.height) {
+                p.pos = {px, py, pz};
+                static const float sp[3] = {1, 0.8f, 0.4f};
+                if (p.splash > 0) explode(*this, p.pos, p.splash, p.damage, p.owner, p.team, p.src, p.fire);
+                else { damageUnit(*this, u, p.damage, p.owner, p.src); spawnFx(*this, FxKind::Spark, p.pos, 0.8f, sp); if (p.fire > 0) addFire(*this, p.pos, p.fire, p.owner, p.team); }
+                hit = true; break;
+            }
+        }
+        if (hit) { p.dead = true; continue; }
         // mechs: cylinder vs swept segment
         for (auto& m : mechs) {
             if (!m.alive || m.team == p.team) continue;
@@ -746,6 +1011,7 @@ void Battle::step(float dt, const PlayerInput& in) {
     if (cfg.hold && mechs[0].alive) {
         contested = false;
         for (auto& m : mechs) if (m.alive && m.team != 0 && std::hypot(m.x, m.z) < cfg.holdRadius) contested = true;
+        for (auto& u : units) if (u.alive && u.team != 0 && !isAir(u.kind) && std::hypot(u.pos.x, u.pos.z) < cfg.holdRadius) contested = true;
         if (!contested && std::hypot(mechs[0].x, mechs[0].z) < cfg.holdRadius) holdTime += dt;
     }
     // result

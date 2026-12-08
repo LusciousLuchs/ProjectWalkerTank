@@ -39,7 +39,7 @@ int main() {
     for (auto& w : weaponList()) {
         if (w.kind == FireKind::Beam || w.kind == FireKind::Plasma) CHECK(!factionBuilds(w, FactionId::GranColombia), "Gran Colombia has no energy weapons");
         if (w.kind == FireKind::Rail) CHECK(w.access == FAC(FactionId::GranColombia), "railguns are Gran Colombia's");
-        if (w.kind == FireKind::Sam) CHECK(w.tier == 1 && w.access == ALL_FACTIONS, "everyone gets a SAM at tier 1");
+        if (w.kind == FireKind::Sam && std::string(w.id) == "sam") CHECK(w.tier == 1 && w.access == ALL_FACTIONS, "everyone gets a SAM at tier 1");
         if (w.kind == FireKind::Plasma) CHECK(w.access == FAC(FactionId::Sankofa) && w.tier >= 3, "plasma is Sankofa's, late");
         CHECK(w.tier >= 1 && w.tier <= TIERS, "weapon tiers in range");
     }
@@ -165,16 +165,20 @@ int main() {
           CHECK(lockedParts(m.design, cfg.enemyUnlocks).empty(), "enemy walkers within their tech");
           CHECK(m.design.legType == (int)ChassisId::Biped, "tier 1 enemies are bipeds");
       } }
-    // operations: twelve per faction, other factions only, some hold / three-way / with gunships
+    // operations: twelve per faction, other factions only, some hold / three-way / with aircraft
     for (int f = 0; f < FACTION_COUNT; f++) {
         auto ops = operations((FactionId)f);
         CHECK(ops.size() == 12, "twelve operations");
         int hold = 0, three = 0, air = 0;
         for (auto& o : ops) {
             CHECK(o.enemy != f && o.enemy2 != f && o.enemy != o.enemy2, "every other faction is the enemy");
-            hold += o.objective == Objective::Hold; three += o.objective == Objective::ThreeWay; air += o.gunships > 0;
+            hold += o.objective == Objective::Hold; three += o.objective == Objective::ThreeWay; air += o.helis > 0;
         }
         CHECK(hold && three && air, "a mix of operations");
+        CHECK(ops[0].tanks > 0 && ops[0].infantry > 0 && ops[0].helis == 0 && ops[0].jets == 0, "the first operation: tanks and infantry only");
+        for (int i = 0; i < 5; i++) CHECK(ops[i].jets == 0, "no jets early on");
+        auto sup = [&](int fr) { int n = 0; for (int i = fr * 3; i < fr * 3 + 3; i++) n += ops[i].tanks + ops[i].infantry + 2 * ops[i].helis + 3 * ops[i].jets; return n; };
+        CHECK(sup(3) > sup(2) && sup(2) > sup(0), "support grows front by front");
     }
     // sensors: the Pact sees everyone at the start; nobody else sees past sensor range; jammers hide until close
     { auto far = [](FactionId pf, FactionId ef) {
@@ -205,19 +209,77 @@ int main() {
       for (int i = 0; i < 120; i++) { p.x = cold.mechs[0].x = f.pos.x; p.z = cold.mechs[0].z = f.pos.z; b.step(1.0f / 120, in); cold.step(1.0f / 120, in); }
       CHECK(p.heat > cold.mechs[0].heat + 5 && p.shield + p.armor + p.structure < hp0, "fire burns and heats");
       CHECK(findWeapon("ember")->fire > 0, "incendiary rockets set fires"); }
-    // gunships: fly in and shoot; SAMs bring them down
-    { BattleConfig cfg; cfg.player = newCampaign(FactionId::Pact).design; cfg.player.mounts.clear();
-      setMount(cfg.player, 0, "sam"); setMount(cfg.player, 1, "sam");
-      cfg.enemyFaction = (int)FactionId::Tahaluf; cfg.enemyCount = 1; cfg.gunships = 1; cfg.budget = false; cfg.seed = 4;
-      Battle b; b.init(cfg); b.autopilot = true;
-      CHECK(b.gunships.size() == 1, "a gunship");
+    // anti-air duel: a walker with two of an AA weapon against one aircraft (the walker can't die: we're timing AA)
+    auto airDuel = [](const char* aa, UnitKind k, int seed, float* when = nullptr) {
+        BattleConfig cfg; cfg.player.legType = (int)ChassisId::Quad; cfg.player.size = 1; cfg.player.faction = (int)FactionId::Sankofa;
+        setMount(cfg.player, 0, aa); setMount(cfg.player, 1, aa);
+        cfg.enemyFaction = (int)FactionId::Pact; cfg.enemyCount = 1; cfg.budget = false; cfg.seed = seed;
+        (k == UnitKind::Jet ? cfg.jets : cfg.helis) = 1;
+        Battle b; b.init(cfg); b.autopilot = true;
+        PlayerInput in;
+        for (int i = 0; i < 120 * 45 && b.units[0].alive; i++) {
+            b.mechs[1].x = 250; b.mechs[1].z = 250; b.mechs[1].vx = b.mechs[1].vz = 0;   // the enemy walker sits out
+            Mech& p = b.mechs[0]; p.structure = p.structureMax; p.armor = p.armorMax;
+            b.step(1.0f / 120, in);
+        }
+        if (when) *when = b.time;
+        return !b.units[0].alive;
+    };
+    { int heli1 = 0, jet1 = 0, jet4 = 0, heliFlak = 0;
+      for (int sd = 1; sd <= 6; sd++) {
+          heli1 += airDuel("sam", UnitKind::Heli, sd); jet1 += airDuel("sam", UnitKind::Jet, sd);
+          jet4 += airDuel("sam3", UnitKind::Jet, sd); heliFlak += airDuel("flak", UnitKind::Heli, sd);
+      }
+      printf("AA duels (of 6): SAM v heli %d, SAM v jet %d, long-range SAM v jet %d, flak v heli %d\n", heli1, jet1, jet4, heliFlak);
+      CHECK(heli1 >= 3, "tier-1 SAMs can bring a helicopter down");
+      CHECK(heliFlak >= 3, "flak brings helicopters down");
+      CHECK(jet4 > jet1 && jet4 >= 4, "better anti-air at higher tiers: long-range SAMs get jets that tier-1 SAMs miss"); }
+    // stealth: aircraft only show close in or just after firing; better SAM seekers find them further out
+    { BattleConfig cfg; cfg.player = newCampaign(FactionId::Sankofa).design; cfg.enemyFaction = 0; cfg.enemyCount = 1; cfg.budget = false; cfg.helis = 1;
+      Battle b; b.init(cfg); Mech& p = b.mechs[0]; Unit& h = b.units[0];
+      h.pos = {p.x + 300, 34, p.z}; h.revealT = 0;
+      CHECK(!b.seesUnit(0, h), "a stealth helicopter at 300 m is off the sensors");
+      h.pos.x = p.x + 120; CHECK(b.seesUnit(0, h), "close in it shows");
+      h.pos.x = p.x + 300; h.revealT = 2; CHECK(b.seesUnit(0, h), "firing gives it away");
+      h.revealT = 0; h.seenBy = 0;
+      CHECK(!b.canLock(p, *findWeapon("sam"), h) && b.canLock(p, *findWeapon("sam2"), h), "an advanced SAM's own radar finds it");
+      CHECK(findWeapon("sam")->tier == 1 && findWeapon("flak")->tier == 2 && findWeapon("sam2")->tier == 3 && findWeapon("sam3")->tier == 4, "anti-air at every tier");
+      for (const char* id : {"sam", "flak", "sam2", "sam3"}) CHECK(findWeapon(id)->access == ALL_FACTIONS, "everyone gets anti-air");
+      CHECK(computeStats(MechDesign()).dps >= 0, "stats"); }
+    // tanks shoot walkers; walkers kill tanks; infantry under a walker's feet is crushed; squad ATGMs hurt
+    { BattleConfig cfg; cfg.player = newCampaign(FactionId::Pact).design; cfg.enemyFaction = 3; cfg.enemyCount = 1; cfg.budget = false;
+      cfg.tanks = 1; cfg.seed = 5;
+      Battle b; b.init(cfg); b.autopilot = true; Mech& p = b.mechs[0];
+      b.mechs[1].weapons.clear();   // the enemy walker sits it out, unarmed, far away
+      Unit& t = b.units[0]; t.pos = {p.x, 0, p.z + 250};
+      float hp0 = p.shield + p.armor + p.structure;
+      PlayerInput in;
+      for (int i = 0; i < 120 * 120 && t.alive && p.alive; i++) { b.mechs[1].x = 250; b.mechs[1].z = 250; b.step(1.0f / 120, in); }
+      CHECK(p.shield + p.armor + p.structure < hp0, "the tank hits the walker");
+      CHECK(!t.alive && p.unitKills == 1, "the walker kills the tank");
+      printf("tank duel: tank down after %.0fs, walker at %.0f%%\n", b.time, 100 * (p.armor + p.structure) / (p.armorMax + p.structureMax)); }
+    { BattleConfig cfg; cfg.player = newCampaign(FactionId::Pact).design; cfg.enemyFaction = 3; cfg.enemyCount = 1; cfg.budget = false; cfg.tanks = 2;
+      Battle b; b.init(cfg); b.mechs[1].alive = false; PlayerInput in; b.step(1.0f / 120, in);
+      CHECK(b.winner == 0 && b.liveUnits() == 2, "support units don't hold up victory"); }
+    { BattleConfig cfg; cfg.player = newCampaign(FactionId::Pact).design; cfg.enemyFaction = 3; cfg.enemyCount = 1; cfg.budget = false; cfg.infantry = 2;
+      Battle b; b.init(cfg); b.obstacles.clear(); Mech& p = b.mechs[0];
       b.mechs[1].x = 240; b.mechs[1].z = 240;
-      float hp0 = b.mechs[0].shield + b.mechs[0].armor + b.mechs[0].structure;
-      PlayerInput in; int i = 0;
-      for (; i < 120 * 90 && b.gunships[0].alive; i++) { b.mechs[1].x = 240; b.mechs[1].z = 240; b.mechs[1].vx = b.mechs[1].vz = 0; b.step(1.0f / 120, in); }
-      CHECK(!b.gunships[0].alive, "SAMs shoot the gunship down");
-      CHECK(b.mechs[0].shield + b.mechs[0].armor + b.mechs[0].structure < hp0 || !b.gunships[0].alive, "the gunship attacks");
-      printf("gunship down after %.1fs\n", b.time); }
+      b.units[0].pos = {p.x + 1, 0, p.z}; b.units[1].pos = {p.x, 0, p.z + 200}; b.units[1].atgm = true; b.units[1].cd2 = 0;
+      float hp0 = p.shield + p.armor + p.structure;
+      PlayerInput in;
+      for (int i = 0; i < 120 * 3; i++) { b.units[1].pos = {p.x, 0, p.z + 200}; b.step(1.0f / 120, in); }
+      CHECK(!b.units[0].alive, "a walker crushes infantry underfoot");
+      CHECK(b.units[1].alive && p.shield + p.armor + p.structure < hp0 - 20, "an infantry ATGM team hurts a walker"); }
+    // all of it together stays deterministic
+    { float t0 = 0, h0 = 0;
+      for (int run = 0; run < 2; run++) {
+          BattleConfig cfg; cfg.player = newCampaign(FactionId::Empire).design; cfg.enemyFaction = 1; cfg.enemyCount = 2; cfg.budget = false;
+          cfg.tanks = 2; cfg.infantry = 3; cfg.helis = 1; cfg.jets = 1; cfg.seed = 21;
+          Battle b; b.init(cfg); b.autopilot = true; PlayerInput in;
+          for (int i = 0; i < 120 * 60 && b.winner < 0; i++) b.step(1.0f / 120, in);
+          float h = 0; for (auto& u : b.units) h += u.hp;
+          if (run == 0) { t0 = b.time; h0 = h; } else CHECK(t0 == b.time && h0 == h, "deterministic with support units");
+      } }
     // hold the ground: standing in the zone with no enemy there wins
     { BattleConfig cfg; cfg.player = newCampaign(FactionId::Empire).design; cfg.enemyFaction = 0; cfg.enemyCount = 1; cfg.budget = false;
       cfg.hold = true; cfg.holdSeconds = 5;
