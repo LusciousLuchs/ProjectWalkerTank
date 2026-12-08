@@ -60,6 +60,14 @@ See README.md for the feature list, controls, build commands and source layout.
   (ours: Bulwark capacity, recharges sooner and faster, lasers and plasma glance off it, `MechStats::shieldMirror`;
   numbers are placeholders). Both arrays are Empire-only in the campaign; the sandbox mixes freely.
 
+- **Godot port (the owner, Dec 2026: "can we port this to Godot"; chose "port now").** Godot 4: the rules
+  (`src/core`: battle, mechs, hull, campaign, factions) stay C++ as a GDExtension; screens, visuals and sound are rebuilt
+  in Godot. The legs designer (phase 2) and the sound design are built in Godot, after the port.
+- **Sound design (the owner, Dec 2026: "the sound design is kind of just non-existent").** Direction: **mixed by
+  faction** (each power sounds different, e.g. Sankofa rough and diesel, Empire clean and electric, Pact rugged
+  hardware). Source: **free-for-commercial-use licensed libraries** (CC0 and similar), layered and processed per
+  weapon and walker, with credits in the game. The synthesised button sounds (`app/uisound.*`) are placeholders.
+
 **Balance reset (Dec 2026, the owner: "we're gonna change up the balance, so remove all strengths and weaknesses for
 now").** Every faction has the neutral TechProfile (all x1, no field repairs, no exploding reactors, no orbital or air
 support). Factions differ only by equipment and trait. The old numbers are in commit adf5f72; `BattleConfig::supportForAll`
