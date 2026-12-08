@@ -293,6 +293,26 @@ int main() {
       for (int i = 0; i < 120 * 3; i++) { b.units[1].pos = {p.x, 0, p.z + 200}; b.step(1.0f / 120, in); }
       CHECK(!b.units[0].alive, "a walker crushes infantry underfoot");
       CHECK(b.units[1].alive && p.shield + p.armor + p.structure < hp0 - 20, "an infantry ATGM team hurts a walker"); }
+    // every faction's infantry: its heavy weapon team hurts a walker; Tianxia squads are hard to see, Pact drones see
+    // far, Sankofa rockets start fires, Empire exosuits are tougher
+    for (int f = 0; f < FACTION_COUNT; f++) {
+        BattleConfig cfg; cfg.player = newCampaign(FactionId::Pact).design; cfg.enemyFaction = f; cfg.enemyCount = 1; cfg.budget = false; cfg.infantry = 1;
+        Battle b; b.init(cfg); b.obstacles.clear(); Mech& p = b.mechs[0];
+        b.mechs[1].x = 240; b.mechs[1].z = 240; b.mechs[1].weapons.clear();
+        Unit& u = b.units[0]; u.atgm = true; u.cd2 = 0; u.cd = 99;
+        float hp0 = p.shield + p.armor + p.structure; bool fire = false;
+        PlayerInput in;
+        for (int i = 0; i < 120 * 4; i++) { u.pos = {p.x, 0, p.z + 200}; u.cd = 99; b.step(1.0f / 120, in); if (!b.fires.empty()) fire = true; }
+        CHECK(p.shield + p.armor + p.structure < hp0 - 20, (std::string(infantryKit(f).name) + ": its " + infantryKit(f).heavy + " hurts a walker").c_str());
+        if (f == (int)FactionId::Sankofa) CHECK(fire, "Sankofa's incendiary rockets start fires");
+        CHECK(u.men() == 6, "a full squad is six men");
+    }
+    { const InfantryKit& tx = infantryKit((int)FactionId::Tianxia); const InfantryKit& pa = infantryKit((int)FactionId::Pact);
+      CHECK(tx.seenAt < 180 && pa.spot > 300 && infantryKit((int)FactionId::Empire).hpMul > 1.2f, "faction infantry differ");
+      BattleConfig cfg; cfg.player = newCampaign(FactionId::Sankofa).design; cfg.enemyFaction = (int)FactionId::Tianxia; cfg.enemyCount = 1; cfg.budget = false; cfg.infantry = 1;
+      Battle b; b.init(cfg); Mech& p = b.mechs[0]; Unit& u = b.units[0]; u.revealT = 0;
+      u.pos = {p.x, 0, p.z + 170}; CHECK(!b.seesUnit(0, u), "a Tianxia squad at 170 m is hidden");
+      u.revealT = 1; CHECK(b.seesUnit(0, u), "firing gives it away"); }
     // all of it together stays deterministic
     { float t0 = 0, h0 = 0;
       for (int run = 0; run < 2; run++) {

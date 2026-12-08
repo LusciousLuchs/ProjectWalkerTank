@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "sim.hpp"
 #include <algorithm>
 #include <cmath>
@@ -56,7 +57,17 @@ const UnitDef& unitDef(UnitKind k) {
         {"Stealth fighter",     220,  150,  70,  5.0f,  2.0f,  110,    450,  12.0f, 90}}; // missile pair per pass
     return D[(int)k];
 }
-constexpr float SQUAD_ATGM_DMG = 60, SQUAD_ATGM_CD = 9, SQUAD_ATGM_RANGE = 420;
+const InfantryKit& infantryKit(int f) {
+    //                    name                   heavy weapon             hp    speed seenAt spot  wpn range dmg  cd   speed homing splash fire
+    static const InfantryKit K[FACTION_COUNT] = {
+        {"Ghost squad",          "ATGM team",              1.0f, 1.0f, 130, 220,  0, 420, 60,  9.0f, 150, 2.5f, 0,    0},    // Tianxia: hard to see
+        {"Saqr squad",           "Saqr missile team",      1.0f, 1.0f, 220, 220,  0, 480, 60,  8.0f, 170, 3.2f, 0,    0},    // Tahaluf: better missiles
+        {"Recon squad",          "ATGM team and drone",    1.0f, 1.0f, 220, 380,  0, 420, 60,  9.0f, 150, 2.5f, 0,    0},    // Pact: a drone spots far
+        {"Fire squad",           "incendiary rocket team", 1.0f, 1.0f, 220, 220,  1, 320, 40,  7.0f, 120, 0,    4.0f, 1.0f}, // Sankofa: sets fires
+        {"Anti-materiel squad",  "20 mm rifle team",       1.0f, 1.0f, 220, 220,  2, 520, 38,  5.0f, 1100, 0,   0,    0},    // Gran Colombia: kinetic
+        {"Exosuit squad",        "ATGM team",              1.6f, 1.25f, 220, 220, 0, 420, 60,  9.0f, 150, 2.5f, 0,    0}};   // Empire: powered armour
+    return K[std::clamp(f, 0, FACTION_COUNT - 1)];
+}
 
 // ------------------------------------------------------------------ sensors
 float Battle::reconLeft(int team) const {
@@ -68,7 +79,12 @@ bool Battle::sees(int team, const Mech& t) const {
     if (reconLeft(team) > 0) return true;
     float range = (faction(t.design.faction).trait == Trait::Jamming && t.revealT <= 0) ? JAM_RANGE : SENSOR_RANGE;
     for (auto& m : mechs) if (m.alive && m.team == team && std::hypot(m.x - t.x, m.z - t.z) < range) return true;
-    for (auto& u : units) if (u.alive && u.team == team && std::hypot(u.pos.x - t.x, u.pos.z - t.z) < range) return true;
+    for (auto& u : units) {
+        if (!u.alive || u.team != team) continue;
+        float r = range;
+        if (u.kind == UnitKind::Infantry && range == SENSOR_RANGE) r = std::max(r, infantryKit(u.faction).spot);   // (not past jamming)
+        if (std::hypot(u.pos.x - t.x, u.pos.z - t.z) < r) return true;
+    }
     return false;
 }
 bool Battle::seesUnit(int team, const Unit& t) const {
@@ -76,7 +92,7 @@ bool Battle::seesUnit(int team, const Unit& t) const {
     const UnitDef& d = unitDef(t.kind);
     bool stealthy = d.stealth > 0 && t.revealT <= 0;
     if (!stealthy && reconLeft(team) > 0) return true;   // the Pact's opening reveal doesn't see stealth aircraft
-    float range = stealthy ? d.stealth : t.kind == UnitKind::Infantry ? INFANTRY_SENSOR : SENSOR_RANGE;
+    float range = stealthy ? d.stealth : t.kind == UnitKind::Infantry ? (t.revealT > 0 ? INFANTRY_SENSOR : infantryKit(t.faction).seenAt) : SENSOR_RANGE;
     for (auto& m : mechs) if (m.alive && m.team == team && len3(V3{m.x, 0, m.z} - V3{t.pos.x, 0, t.pos.z}) < range) return true;
     for (auto& u : units) if (u.alive && u.team == team && std::hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < range) return true;
     return false;
@@ -172,8 +188,8 @@ void Battle::init(const BattleConfig& c) {
     auto addUnits = [&](UnitKind k, int n) {
         const UnitDef& d = unitDef(k);
         for (int i = 0; i < n; i++) {
-            Unit u; u.kind = k; u.team = 1; u.faction = c.enemyFaction; u.hp = u.hpMax = d.hp;
-            u.cd = rng.range(1, d.cooldown); u.cd2 = rng.range(2, SQUAD_ATGM_CD); u.yaw = u.turret = PI;
+            Unit u; u.kind = k; u.team = 1; u.faction = c.enemyFaction; u.hp = u.hpMax = d.hp * (k == UnitKind::Infantry ? infantryKit(u.faction).hpMul : 1.0f);
+            u.cd = rng.range(1, d.cooldown); u.cd2 = rng.range(2, infantryKit(u.faction).cooldown); u.yaw = u.turret = PI;
             u.orbit = (i % 2) ? 1.0f : -1.0f;
             float spread = (i - (n - 1) * 0.5f);
             switch (k) {
@@ -545,11 +561,30 @@ static void aiAntiAir(Battle& b, Mech& m) {
     }
 }
 
-// what a walker fights: the nearest enemy walker it can see, unless a tank or squad is much closer; with no ground
-// target, a helicopter in sight (guns can hit one; jets are for anti-air)
-struct AiTarget { float x = 0, z = 0, y = 0, vx = 0, vz = 0, radius = 1; bool air = false; };
-static bool pickTarget(Battle& b, Mech& m, AiTarget& t) {
-    Mech* foe = nearestFoe(b, m);
+static float hpFrac(const Mech& o) { return (o.armor + o.structure + o.shield) / std::max(1.0f, o.armorMax + o.structureMax + o.shieldMax); }
+// the enemy walker worth shooting (tactical AI): near, already hurt, the one teammates are on (focus fire), and the
+// one it is already on (no dithering); far out of reach counts against
+static Mech* chooseFoe(Battle& b, Mech& m) {
+    Mech* best = nullptr; float bs = 1e9f;
+    for (auto& o : b.mechs) {
+        if (!o.alive || o.team == m.team || !(o.seenBy >> m.team & 1)) continue;
+        float d = std::hypot(o.x - m.x, o.z - m.z);
+        float sc = d * (0.45f + 0.55f * hpFrac(o));
+        int mates = 0;
+        for (auto& f : b.mechs) if (f.alive && f.team == m.team && f.id != m.id && f.target == o.id) mates++;
+        sc *= mates >= 2 ? 0.64f : mates == 1 ? 0.8f : 1.0f;
+        if (o.id == m.target) sc *= 0.75f;
+        if (d > m.stats.maxRange * 1.1f) sc *= 1.4f;
+        if (sc < bs) { bs = sc; best = &o; }
+    }
+    return best;
+}
+
+// what a walker fights: an enemy walker it can see, unless a tank or squad is much closer; with no ground target, a
+// helicopter in sight (guns can hit one; jets are for anti-air)
+struct AiTarget { float x = 0, z = 0, y = 0, vx = 0, vz = 0, radius = 1, yaw = 0; bool air = false, infantry = false; int mech = -1; };
+static bool pickTarget(Battle& b, Mech& m, AiTarget& t, bool tactical) {
+    Mech* foe = tactical ? chooseFoe(b, m) : nearestFoe(b, m);
     float md = foe ? std::hypot(foe->x - m.x, foe->z - m.z) : 1e9f;
     const Unit* gu = nullptr; const Unit* au = nullptr; float gd = 1e9f, ad = 1e9f;
     for (auto& u : b.units) {
@@ -560,13 +595,14 @@ static bool pickTarget(Battle& b, Mech& m, AiTarget& t) {
     }
     auto fromUnit = [&](const Unit& u) {
         const UnitDef& d = unitDef(u.kind);
-        t.x = u.pos.x; t.z = u.pos.z; t.vx = u.vel.x; t.vz = u.vel.z; t.radius = d.radius;
-        t.y = isAir(u.kind) ? u.pos.y : d.height * 0.5f; t.air = isAir(u.kind);
+        t.x = u.pos.x; t.z = u.pos.z; t.vx = u.vel.x; t.vz = u.vel.z; t.radius = d.radius; t.yaw = u.yaw;
+        t.y = isAir(u.kind) ? u.pos.y : d.height * 0.5f; t.air = isAir(u.kind); t.infantry = u.kind == UnitKind::Infantry;
     };
     if (gu && (!foe || gd < md * 0.6f || gd < 90)) { fromUnit(*gu); return true; }
     if (foe) {
         const Chassis& fc = chassisOf(foe->design);
         t.x = foe->x; t.z = foe->z; t.vx = foe->vx; t.vz = foe->vz; t.y = fc.hullY; t.radius = fc.radius; t.air = false;
+        t.yaw = foe->torsoYaw; t.mech = foe->id;
         return true;
     }
     if (au) { fromUnit(*au); return true; }
@@ -594,41 +630,31 @@ static void aiSearch(Battle& b, Mech& m, float dt) {
     driveMech(b, m, dt, std::hypot(tx - m.x, tz - m.z) > 15 ? (std::fabs(rel) < 1.2f ? 0.8f : 0.2f) : 0, 0, want);
 }
 
-static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
-    aiAntiAir(b, m);
-    AiTarget foe;
-    if (!pickTarget(b, m, foe)) { aiSearch(b, m, dt); return; }
-    if (!foe.air) { m.lastX = foe.x; m.lastZ = foe.z; m.lastT = b.time; }
-    float dx = foe.x - m.x, dz = foe.z - m.z, dist = std::hypot(dx, dz);
-    float toFoe = std::atan2(dx, dz);
-    m.strafeTimer -= dt;
-    if (m.strafeTimer <= 0) { m.strafeDir = b.rng.chance(0.5f) ? 1.0f : -1.0f; m.strafeTimer = b.rng.range(1.5f, 4.0f); }
-    float fwd = 0, side = 0;
-    float rel = wrapPi(toFoe - m.torsoYaw);
-    if (dist > m.wantRange * 1.15f) fwd = 1;
-    else if (dist < m.wantRange * 0.6f) fwd = -0.7f;
-    else fwd = 0.1f;
-    side = m.strafeDir * (dist < m.wantRange * 1.5f ? 0.7f : 0.2f);
-    // steer round obstacles in the way
-    float avoidX = 0, avoidZ = 0;
+// steer round rocks in the way (a world-space push); `skipNear` ignores the rock a walker is hiding behind
+static void avoidRocks(Battle& b, const Mech& m, float& ax, float& az, float skipX = 1e9f, float skipZ = 1e9f) {
     float Rm = chassisOf(m.design).radius;
     for (auto& o : b.obstacles) {
+        if (std::hypot(o.x - skipX, o.z - skipZ) < o.r + Rm + 6) continue;
         float ox = o.x - m.x, oz = o.z - m.z, od = std::hypot(ox, oz);
-        if (od < o.r + Rm + 14 && od > 0.01f) { avoidX -= ox / od * (1.0f - od / (o.r + Rm + 14)); avoidZ -= oz / od * (1.0f - od / (o.r + Rm + 14)); }
+        if (od < o.r + Rm + 14 && od > 0.01f) { ax -= ox / od * (1.0f - od / (o.r + Rm + 14)); az -= oz / od * (1.0f - od / (o.r + Rm + 14)); }
     }
+}
+// a world-space wish to move, in the torso's frame (driveMech's fwd/side)
+static void worldMove(const Mech& m, float wx, float wz, float& fwd, float& side) {
     float sy = std::sin(m.torsoYaw), cy = std::cos(m.torsoYaw);
-    fwd += (avoidX * sy + avoidZ * cy) * 2.0f;
-    side += (avoidX * cy - avoidZ * sy) * 2.0f;
-    fwd = std::clamp(fwd, -1.0f, 1.0f); side = std::clamp(side, -1.0f, 1.0f);
-    driveMech(b, m, dt, fwd, side, toFoe);
-    // aim: lead the target, with a wandering error that fire control (and difficulty) shrinks
+    fwd += wx * sy + wz * cy; side += wx * cy - wz * sy;
+}
+// aim with a wandering error that fire control (and difficulty) shrinks, then fire what is in range, in arc, with a clear
+// line. The tactical AI also keeps its heat down (no shutdowns) unless the target is nearly dead.
+static void aiFire(Battle& b, Mech& m, const AiTarget& foe, float dt, float diffScale, bool tactical) {
+    float dx = foe.x - m.x, dz = foe.z - m.z, dist = std::hypot(dx, dz), toFoe = std::atan2(dx, dz);
+    float rel = wrapPi(toFoe - m.torsoYaw);
     m.errTimer -= dt;
     if (m.errTimer <= 0) {
         float acc = std::max(0.3f, faction(m.design.faction).tech.accuracy) * diffScale;
         m.aimErrYaw = b.rng.gauss() * 0.05f / acc; m.aimErrPitch = b.rng.gauss() * 0.02f / acc;
         m.errTimer = b.rng.range(0.4f, 1.0f);
     }
-    // fire what is in range, in arc, with a clear line
     V3 tp = {foe.x + foe.vx * 0.35f, foe.y, foe.z + foe.vz * 0.35f};
     V3 aim = {tp.x + std::cos(toFoe) * m.aimErrYaw * dist, tp.y, tp.z - std::sin(toFoe) * m.aimErrYaw * dist};
     // support calls (none since the balance reset; kept for later): aim where the target will be when it lands
@@ -636,9 +662,12 @@ static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
         V3 lead = {foe.x + foe.vx * ORBITAL_DELAY * 0.6f, 0, foe.z + foe.vz * ORBITAL_DELAY * 0.6f};
         if (!b.callOrbital(m, lead)) b.callAir(m, {foe.x, 0, foe.z});
     }
+    bool finish = foe.mech >= 0 && hpFrac(b.mechs[foe.mech]) < 0.15f;
+    bool anyClear = false;
     for (auto& w : m.weapons) {
         if (w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0 || isAirOnly(w.def->kind)) continue;
         if (foe.air && isLobbed(w.def->kind)) continue;
+        if (tactical && !finish && m.heat + w.def->heat > m.stats.heatCap * 0.9f) continue;
         if (w.def->kind == FireKind::Melee) {   // only when it can reach
             if (foe.air) continue;
             float reach = w.def->range + chassisOf(m.design).radius + foe.radius;
@@ -647,14 +676,158 @@ static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
         }
         V3 mp = b.muzzleWorld(m, w.hardpoint);
         float range = w.def->range * faction(m.design.faction).tech.range;
-        float horiz = std::hypot(aim.x - mp.x, aim.z - mp.z);
+        V3 waim = aim;
+        if (tactical && !isGuided(w.def->kind) && w.def->speed > 0) {
+            // lead by this gun's own flight time (the basic AI guesses a fixed third of a second)
+            float tof = std::min(2.0f, std::hypot(foe.x - mp.x, foe.z - mp.z) / w.def->speed);
+            waim.x += foe.vx * (tof - 0.35f); waim.z += foe.vz * (tof - 0.35f);
+        }
+        float horiz = std::hypot(waim.x - mp.x, waim.z - mp.z);
         if (horiz > range * 0.95f) continue;
         if (std::fabs(rel) > 0.28f) continue;
-        if (!isLobbed(w.def->kind) && lineBlocked(b, mp, aim)) continue;
+        if (!isLobbed(w.def->kind)) { if (lineBlocked(b, mp, waim)) continue; anyClear = true; }
         // artillery and mortars can't hit anything close
         if (w.def->kind == FireKind::Artillery && horiz < 60) continue;
-        fireWeapon(b, m, w, aim);
+        fireWeapon(b, m, w, waim);
     }
+    // a blocked line of fire: the tactical AI moves to clear it
+    V3 hull = {m.x, chassisOf(m.design).hullY, m.z};
+    if (anyClear || !lineBlocked(b, hull, aim)) m.blockedT = 0; else m.blockedT += dt;
+}
+
+// the basic AI (easy difficulty): close to its range, strafe at random, shoot
+static void aiThinkBasic(Battle& b, Mech& m, float dt, float diffScale) {
+    aiAntiAir(b, m);
+    AiTarget foe;
+    if (!pickTarget(b, m, foe, false)) { aiSearch(b, m, dt); return; }
+    if (!foe.air) { m.lastX = foe.x; m.lastZ = foe.z; m.lastT = b.time; }
+    float dx = foe.x - m.x, dz = foe.z - m.z, dist = std::hypot(dx, dz);
+    float toFoe = std::atan2(dx, dz);
+    m.strafeTimer -= dt;
+    if (m.strafeTimer <= 0) { m.strafeDir = b.rng.chance(0.5f) ? 1.0f : -1.0f; m.strafeTimer = b.rng.range(1.5f, 4.0f); }
+    float fwd = 0, side = 0;
+    if (dist > m.wantRange * 1.15f) fwd = 1;
+    else if (dist < m.wantRange * 0.6f) fwd = -0.7f;
+    else fwd = 0.1f;
+    side = m.strafeDir * (dist < m.wantRange * 1.5f ? 0.7f : 0.2f);
+    float avoidX = 0, avoidZ = 0;
+    avoidRocks(b, m, avoidX, avoidZ);
+    worldMove(m, avoidX * 2.0f, avoidZ * 2.0f, fwd, side);
+    fwd = std::clamp(fwd, -1.0f, 1.0f); side = std::clamp(side, -1.0f, 1.0f);
+    driveMech(b, m, dt, fwd, side, toFoe);
+    aiFire(b, m, foe, dt, diffScale, false);
+}
+
+// a spot behind a rock (from the enemy's side) within reach, tall enough to hide the hull, not toward the enemy
+static bool findCover(Battle& b, const Mech& m, float fx, float fz, float& cx, float& cz) {
+    const Chassis& c = chassisOf(m.design);
+    float best = 1e9f;
+    for (auto& o : b.obstacles) {
+        if (o.h < c.hullY) continue;
+        float ax = o.x - fx, az = o.z - fz, al = std::hypot(ax, az);
+        if (al < 1) continue;
+        float px = o.x + ax / al * (o.r + c.radius + 2), pz = o.z + az / al * (o.r + c.radius + 2);
+        if (std::fabs(px) > b.cfg.arena - c.radius || std::fabs(pz) > b.cfg.arena - c.radius) continue;
+        float d = std::hypot(px - m.x, pz - m.z);
+        if (d > 130) continue;
+        if (!lineBlocked(b, {px, c.hullY, pz}, {fx, c.hullY, fz})) continue;
+        float toward = std::hypot(px - fx, pz - fz) < std::hypot(m.x - fx, m.z - fz) - 25 ? 80.0f : 0.0f;
+        if (d + toward < best) { best = d + toward; cx = px; cz = pz; }
+    }
+    return best < 1e9f;
+}
+
+// the tactical AI (normal and hard): focus fire on hurt enemies, gunnery that leads by each gun's own shell speed,
+// always on the move and circling toward the enemy's rear (teammates spread round it: crossfire), closing on a
+// longer-ranged enemy, cover to cool down or let shields recharge, falling back when beaten, dodging missiles, and
+// walking over infantry. `walker_balance ai` measures it against the basic AI.
+static void aiThinkTactical(Battle& b, Mech& m, float dt, float diffScale) {
+    aiAntiAir(b, m);
+    AiTarget foe;
+    if (!pickTarget(b, m, foe, true)) { m.target = -1; m.aiMode = 0; aiSearch(b, m, dt); return; }
+    m.target = foe.mech;
+    if (!foe.air) { m.lastX = foe.x; m.lastZ = foe.z; m.lastT = b.time; }
+    const Mech* fm = foe.mech >= 0 ? &b.mechs[foe.mech] : nullptr;
+    float dx = foe.x - m.x, dz = foe.z - m.z, dist = std::max(0.01f, std::hypot(dx, dz));
+    float toFoe = std::atan2(dx, dz);
+    // the odds: what each side has left x what it can still fire
+    auto punch = [](const Mech& o) {
+        int live = 0; for (auto& w : o.weapons) if (!w.destroyed) live++;
+        return std::max(1.0f, o.stats.dps) * (o.weapons.empty() ? 0.0f : (float)live / o.weapons.size());
+    };
+    float odds = fm ? ((m.armor + m.structure + m.shield) * punch(m) + 1) / ((fm->armor + fm->structure + fm->shield) * punch(*fm) + 1) : 2.0f;
+    for (auto& f : b.mechs) if (fm && f.alive && f.team == m.team && f.id != m.id && f.target == fm->id) odds *= 1.6f;   // help is here
+    bool hot = m.overheated || m.heat > m.stats.heatCap * 0.8f;
+    bool shieldDown = m.shieldMax > 0 && m.shield < m.shieldMax * 0.2f;
+    m.modeT -= dt;
+    // modes: fight; cover (cool down, let the shield come back); fall back (beaten: toward cover or a teammate)
+    if (fm && m.aiMode == 0 && m.modeT <= 0) {
+        bool beaten = hpFrac(m) < 0.35f && odds < 0.6f;
+        if ((hot || shieldDown || beaten) && findCover(b, m, foe.x, foe.z, m.coverX, m.coverZ)) { m.aiMode = beaten ? 2 : 1; m.modeT = beaten ? 9 : 7; }
+        else if (beaten) { m.aiMode = 2; m.modeT = 6; m.coverX = m.x - dx / dist * 60; m.coverZ = m.z - dz / dist * 60; }
+    } else if (m.aiMode != 0) {
+        bool done = m.aiMode == 1 ? (!m.overheated && m.heat < m.stats.heatCap * 0.4f && (m.shieldMax <= 0 || m.shield > m.shieldMax * 0.75f))
+                                  : odds > 0.9f;
+        if (done || m.modeT <= 0 || !fm) { m.aiMode = 0; m.modeT = 4; }   // back in (and not straight back out)
+    }
+    float wx = 0, wz = 0, skipX = 1e9f, skipZ = 1e9f;
+    if (m.aiMode != 0) {   // to the cover spot (or away), torso still on the enemy
+        float cx = m.coverX - m.x, cz = m.coverZ - m.z, cl = std::hypot(cx, cz);
+        if (cl > 2) { wx = cx / cl * std::min(1.0f, cl / 8); wz = cz / cl * std::min(1.0f, cl / 8); }
+        skipX = m.coverX; skipZ = m.coverZ;
+    } else if (foe.infantry) {   // walk over them
+        wx = dx / dist; wz = dz / dist;
+    } else {
+        // its range against the enemy's: stand off a shorter-ranged enemy, close on a longer-ranged one
+        // (closer than its loadout's average range: hits land more often, and standing off loses team fights)
+        float want = m.wantRange * 0.6f;
+        if (fm && fm->stats.maxRange > m.stats.maxRange * 1.15f) want *= 0.75f;   // close on a longer-ranged enemy
+        if (m.blockedT > 1.0f) want *= 0.8f;
+        // keep the range: in or out along the line to the enemy
+        float radial = std::clamp((dist - want) / std::max(20.0f, want * 0.3f), -0.8f, 1.0f);
+        wx = dx / dist * radial; wz = dz / dist * radial;
+        // and always circle (a walker standing still is easy to hit), working round toward the enemy's rear where its
+        // armour is weakest; teammates on the same enemy spread to different sides
+        m.strafeTimer -= dt;
+        if (m.strafeTimer <= 0) { m.strafeDir = b.rng.chance(0.5f) ? 1.0f : -1.0f; m.strafeTimer = b.rng.range(1.2f, 3.0f); }
+        float aMe = std::atan2(m.x - foe.x, m.z - foe.z), dir = m.strafeDir;
+        if (fm) {
+            int idx = 0, n = 0;
+            for (auto& f : b.mechs) if (f.alive && f.team == m.team && f.target == fm->id) { if (f.id < m.id) idx++; n++; }
+            static const float SPREAD[5] = {0, 0.9f, -0.9f, 1.6f, -1.6f};
+            float off = wrapPi(fm->torsoYaw + PI + (n > 1 ? SPREAD[idx % 5] : 0) - aMe);
+            if (std::fabs(off) > 0.35f && m.blockedT <= 1.0f) dir = off > 0 ? 1.0f : -1.0f;
+        }
+        if (m.blockedT > 1.0f && m.strafeTimer < 0.5f) m.strafeTimer = 0.5f;   // keep going round the rock in the way
+        const float tang = 0.8f;
+        wx += std::cos(aMe) * dir * tang; wz -= std::sin(aMe) * dir * tang;
+    }
+    // dodge the nearest missile homing on it: step across its path
+    const Projectile* threat = nullptr; float td = 140;
+    for (auto& p : b.shots) {
+        if (p.dead || p.kind != ProjKind::Missile || p.antiAir || p.target != m.id) continue;
+        float d = std::hypot(p.pos.x - m.x, p.pos.z - m.z);
+        if (d < td) { td = d; threat = &p; }
+    }
+    if (threat) {
+        float vx = threat->vel.x, vz = threat->vel.z, vl = std::max(0.01f, std::hypot(vx, vz));
+        float px = -vz / vl, pz = vx / vl;   // across its path, on the side it is already on
+        if ((m.x - threat->pos.x) * px + (m.z - threat->pos.z) * pz < 0) { px = -px; pz = -pz; }
+        wx += px * 1.2f; wz += pz * 1.2f;
+    }
+    float avoidX = 0, avoidZ = 0;
+    avoidRocks(b, m, avoidX, avoidZ, skipX, skipZ);
+    wx += avoidX * 2.0f; wz += avoidZ * 2.0f;
+    float fwd = 0, side = 0;
+    worldMove(m, wx, wz, fwd, side);
+    fwd = std::clamp(fwd, -1.0f, 1.0f); side = std::clamp(side, -1.0f, 1.0f);
+    driveMech(b, m, dt, fwd, side, toFoe);
+    aiFire(b, m, foe, dt, diffScale, true);
+}
+
+static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
+    if (b.cfg.difficulty == 0 || (b.cfg.basicAiTeams >> m.team & 1)) aiThinkBasic(b, m, dt, diffScale);
+    else aiThinkTactical(b, m, dt, diffScale);
 }
 
 static void playerThink(Battle& b, Mech& m, float dt, const PlayerInput& in) {
@@ -731,8 +904,8 @@ static void stepSupport(Battle& b, float dt) {
 // ------------------------------------------------------------------ the step
 // ------------------------------------------------------------------ support units
 static void unitShot(Battle& b, Unit& u, int ui, V3 from, V3 to, float speed, float dmg, float spread, ProjKind pk, FireKind src,
-                     float homing, int target, float life) {
-    Projectile p; p.owner = -2 - ui; p.team = u.team; p.pos = p.prev = from;
+                     float homing, int target, float life, float splash = 0, float fire = 0, float gravity = 0) {
+    Projectile p; p.owner = -2 - ui; p.team = u.team; p.pos = p.prev = from; p.splash = splash; p.fire = fire; p.gravity = gravity;
     V3 dir = norm3(to - from);
     dir.x += b.rng.gauss() * spread; dir.y += b.rng.gauss() * spread * 0.5f; dir.z += b.rng.gauss() * spread;
     p.vel = norm3(dir) * speed; p.damage = dmg; p.life = life; p.kind = pk; p.src = src; p.homing = homing; p.target = target;
@@ -791,20 +964,38 @@ static void stepUnit(Battle& b, Unit& u, int ui, float dt) {
             }
             break; }
         case UnitKind::Infantry: {
+            const InfantryKit& kit = infantryKit(u.faction);
             float fwd = (!tgt && dist > 40) || (tgt && dist > 230) ? 1.0f : 0.0f;
             float want = fwd > 0 ? steerAround(b, u, toT) : toT;
             u.yaw = turnToward(u.yaw, want, 2.0f * dt);
-            u.vel = {std::sin(u.yaw) * d.speed * fwd, 0, std::cos(u.yaw) * d.speed * fwd};
+            float sp = d.speed * kit.speedMul * fwd;
+            u.vel = {std::sin(u.yaw) * sp, 0, std::cos(u.yaw) * sp};
             u.pos = u.pos + u.vel * dt;
             pushOutOfRocks(b, u);
             V3 from = u.pos + V3{0, 1.3f, 0};
             if (tgt && u.cd <= 0 && dist < d.range) {   // rifles and machine guns: a scratch on a walker
-                u.cd = d.cooldown;
+                u.cd = d.cooldown; u.revealT = 2.5f;
                 for (int k = 0; k < 3; k++) unitShot(b, u, ui, from, tp, 600, d.damage, 0.03f, ProjKind::Bullet, FireKind::Bullet, 0, -1, 0.6f);
             }
-            if (u.atgm && tgt && u.cd2 <= 0 && dist < SQUAD_ATGM_RANGE && !lineBlocked(b, from, tp)) {   // the squad's ATGM team
-                u.cd2 = SQUAD_ATGM_CD;
-                unitShot(b, u, ui, from + V3{0, 1, 0}, tp + V3{0, 6, 0}, 150, SQUAD_ATGM_DMG, 0.02f, ProjKind::Missile, FireKind::Missile, 2.5f, tgt->id, SQUAD_ATGM_RANGE / 150 * 1.6f);
+            if (u.atgm && tgt && u.cd2 <= 0 && dist < kit.range && !lineBlocked(b, from, tp)) {   // the squad's heavy weapon team
+                u.cd2 = kit.cooldown; u.revealT = 2.5f;
+                V3 muzzle = from + V3{0, 1, 0};
+                float tof = dist / kit.speed;
+                V3 lead = tp + V3{tgt->vx, 0, tgt->vz} * tof;
+                switch (kit.weapon) {
+                    case 0:   // a guided missile, climbing a little before it dives in
+                        unitShot(b, u, ui, muzzle, tp + V3{0, 6, 0}, kit.speed, kit.damage, 0.02f, ProjKind::Missile, FireKind::Missile, kit.homing, tgt->id, kit.range / kit.speed * 1.6f);
+                        break;
+                    case 1: {   // an unguided incendiary rocket, lobbed a little
+                        float g = GRAV * 0.15f;
+                        unitShot(b, u, ui, muzzle, lead + V3{0, 0.5f * g * tof * tof, 0}, kit.speed, kit.damage, 0.012f, ProjKind::Rocket, FireKind::Rocket, 0, -1, tof * 1.5f + 0.5f, kit.splash, kit.fire, g);
+                        break; }
+                    default:   // a heavy rifle: a fast, flat, kinetic round
+                        unitShot(b, u, ui, muzzle, lead, kit.speed, kit.damage, 0.004f, ProjKind::Bullet, FireKind::Bullet, 0, -1, kit.range / kit.speed * 1.2f);
+                        break;
+                }
+                static const float mc[3] = {1, 0.8f, 0.5f};
+                spawnFx(b, FxKind::Muzzle, muzzle, kit.weapon == 2 ? 1.0f : 0.7f, mc);
             }
             break; }
         case UnitKind::Heli: {   // stand off and fire ATGM pairs

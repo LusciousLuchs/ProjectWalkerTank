@@ -41,8 +41,43 @@ static int antiAir() {
     return 0;
 }
 
+// walker_balance ai: the tactical AI (normal difficulty) against the basic one (easy), mirror matches: the same faction and
+// designs on both sides, 1v1 and 3v3, 30 seeds per faction
+static int aiDuel() {
+    printf("tactical AI vs basic AI, mirror matches, win %% of the tactical side (30 seeds; draws at 300 s count as losses)\n%-14s%10s%10s%14s\n", "", "1v1", "3v3", "avg length");
+    int tot1 = 0, tot3 = 0, n = 0;
+    for (int f = 0; f < FACTION_COUNT; f++) {
+        int w1 = 0, w3 = 0; float len = 0;
+        for (int s = 0; s < 30; s++) for (int cnt : {1, 3}) {
+            Rng r(s * 17 + 3);
+            ChassisId legs = (ChassisId)(s % 5);
+            BattleConfig c; c.player = autoDesign((FactionId)f, legs, SizeId::Medium, r, 1);
+            c.enemyFaction = f; c.enemyCount = cnt; c.budget = false; c.enemyLegs = (int)legs; c.enemySize = (int)SizeId::Medium; c.seed = s + 1;
+            Battle b; b.init(c); b.autopilot = true;
+            // 3v3: the player's side gets two wingmen with the enemy's designs (a true mirror)
+            if (cnt == 3) for (int k = 2; k <= 3; k++) { Mech w = b.mechs[k]; w.team = 0; w.id = (int)b.mechs.size(); w.x = b.spawnX[0] + (k - 2.5f) * 30; w.z = b.spawnZ[0]; w.legYaw = w.torsoYaw = 0; b.mechs.push_back(w); }
+            // which side is tactical alternates so spawn sides even out
+            bool tacPlayer = s % 2 == 0;
+            b.cfg.basicAiTeams = tacPlayer ? 2u : 1u;
+            PlayerInput in;
+            int alive[2] = {1, 1};
+            for (int i = 0; i < 120 * 300 && alive[0] && alive[1]; i++) {   // (team-wide: the battle's own rule ends it when the player falls)
+                b.winner = -1; b.step(1.0f / 120, in);
+                alive[0] = alive[1] = 0; for (auto& m : b.mechs) if (m.alive && m.team < 2) alive[m.team]++;
+            }
+            bool tacWon = alive[tacPlayer ? 0 : 1] > 0 && alive[tacPlayer ? 1 : 0] == 0;
+            (cnt == 1 ? w1 : w3) += tacWon; if (cnt == 3) len += b.time;
+        }
+        printf("%-14s%9d%%%9d%%%12.0f s\n", faction(f).shortName, w1 * 100 / 30, w3 * 100 / 30, len / 30);
+        tot1 += w1; tot3 += w3; n += 30;
+    }
+    printf("%-14s%9d%%%9d%%\n", "all", tot1 * 100 / n, tot3 * 100 / n);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == "aa") return antiAir();
+    if (argc > 1 && std::string(argv[1]) == "ai") return aiDuel();
     int tier = argc > 1 ? atoi(argv[1]) : 0;
     printf("player faction (rows) vs 1 enemy (cols), win %% over 40 seeds, 1v1 auto designs, same frame (Medium %s), %s\n%-12s",
            tier ? "Biped" : "Quadruped", tier ? (std::string("campaign kit up to tier ") + std::to_string(tier)).c_str() : "full faction kit", "");

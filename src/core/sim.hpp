@@ -44,6 +44,8 @@ struct Mech {
     // AI
     int target = -1; int faction = 0; float strafeDir = 1, strafeTimer = 0, thinkTimer = 0, wantRange = 100;
     float aimErrYaw = 0, aimErrPitch = 0, errTimer = 0;
+    int aiMode = 0;                // tactical AI: 0 fight, 1 take cover, 2 fall back
+    float modeT = 0, coverX = 0, coverZ = 0, blockedT = 0;
     float slow = 1;               // leg damage slowdown
     int   stage = 0;              // structure damage stages passed
 };
@@ -92,8 +94,18 @@ struct Unit {
     float hp = 0, hpMax = 0, cd = 2, cd2 = 0, yaw = 0, turret = 0, orbit = 1, hitFlash = 0, revealT = 0;
     bool alive = true, atgm = false;   // infantry: the squad carries an ATGM team
     unsigned seenBy = 0;               // teams whose sensors see it (bit per team)
-    int men() const { return isAir(kind) || kind == UnitKind::Tank ? 1 : std::max(0, (int)std::ceil(hp / 25.0f)); }
+    int men() const { return isAir(kind) || kind == UnitKind::Tank ? 1 : std::max(0, (int)std::ceil(hp / std::max(1.0f, hpMax) * 6.0f - 1e-4f)); }
 };
+// Each faction's infantry (placeholders, like every number): its own look (app/game.cpp) and heavy weapon, carried by
+// every other squad. Heavy weapons: 0 an ATGM, 1 an incendiary rocket (leaves a fire), 2 an anti-materiel rifle.
+struct InfantryKit {
+    const char* name; const char* heavy;
+    float hpMul, speedMul;
+    float seenAt;        // enemies see the squad within this (metres; firing gives it away for 2.5 s)
+    float spot;          // how far the squad itself spots walkers (Pact drones see further)
+    int weapon; float range, damage, cooldown, speed, homing, splash, fire;
+};
+const InfantryKit& infantryKit(int faction);
 constexpr float INFANTRY_SENSOR = 220;   // squads in the grass are hard to spot
 constexpr float FLARE_RANGE = 80;        // an aircraft pops flares at a missile this close
 constexpr float CRUSH_DPS = 250;         // a walker stepping on infantry
@@ -116,7 +128,8 @@ struct BattleConfig {
     bool hold = false;      // objective: hold the zone in the middle for holdSeconds (or destroy everyone)
     float holdSeconds = 90, holdRadius = 45;
     bool budget = true;     // scale the enemy count by faction cost
-    int difficulty = 1;     // 0 easy, 1 normal, 2 hard
+    int difficulty = 1;     // 0 easy (the basic AI), 1 normal, 2 hard (the tactical AI)
+    unsigned basicAiTeams = 0;   // (tests, walker_balance ai) teams that use the basic AI whatever the difficulty
     int enemyLegs = -1, enemySize = -1;   // -1: a mix; else every enemy uses this leg layout / size
     int seed = 1;
     float arena = 260;      // half-width, metres
