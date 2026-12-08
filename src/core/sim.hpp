@@ -33,22 +33,28 @@ struct Mech {
     float armor = 0, armorMax = 0, structure = 0, structureMax = 0;
     float shield = 0, shieldMax = 0, sinceHit = 99, shieldFlash = 0;
     float orbitalCd = 0, airCd = 0;   // seconds until the support call is ready (factions with tech.orbital / airSupport)
+    float revealT = 0;            // seconds a Tianxia jammer stays visible after firing
+    unsigned seenBy = 0;          // teams whose sensors see this walker right now (bit per team)
+    float lastX = 0, lastZ = 0, lastT = -99;   // AI: where it last saw an enemy, and when
     float heat = 0; bool overheated = false;
     float hitFlash = 0, damageDealt = 0; int kills = 0;
     float walkDist = 0;           // metres walked: drives the gait animation
     std::vector<WeaponState> weapons;
     // AI
-    int target = -1; float strafeDir = 1, strafeTimer = 0, thinkTimer = 0, wantRange = 100;
+    int target = -1; int faction = 0; float strafeDir = 1, strafeTimer = 0, thinkTimer = 0, wantRange = 100;
     float aimErrYaw = 0, aimErrPitch = 0, errTimer = 0;
     float slow = 1;               // leg damage slowdown
     int   stage = 0;              // structure damage stages passed
 };
 
-enum class ProjKind { Bullet, Beam, Rail, Rocket, Missile, Shell };
+enum class ProjKind { Bullet, Beam, Rail, Rocket, Missile, Shell, Plasma };
 struct Projectile {
     V3 pos, vel, prev;
     int owner = 0, team = 0, target = -1;
     float damage = 0, splash = 0, life = 0, homing = 0, gravity = 0;
+    float fire = 0;                    // incendiary: leaves a fire where it bursts
+    bool antiAir = false;              // a SAM: hunts gunships (target = gunship index), passes walkers by
+    bool lobbed = false;               // arcing over cover: doesn't hit aircraft
     ProjKind kind = ProjKind::Bullet;
     FireKind src = FireKind::Bullet;   // the weapon type, for shield/armour effects
     float color[3] = {1, 1, 1};
@@ -57,7 +63,13 @@ struct Projectile {
 
 struct Obstacle { float x, z, r, h; };
 
-enum class FxKind { Muzzle, Spark, Explosion, Smoke, Wreck, Orbital, ShieldHit };
+enum class FxKind { Muzzle, Spark, Explosion, Smoke, Wreck, Orbital, ShieldHit, Melee };
+
+// ground set alight by incendiaries (Sankofa): walkers of other teams inside burn and heat up
+struct Fire { V3 pos; float r = 5, t = 6, strength = 1; int owner = 0, team = 0; };
+// enemy aircraft (NPCs: only walkers are player-controlled): circle a target and strafe it; SAMs and guns bring them down
+struct Gunship { V3 pos, vel; int team = 1, faction = 0, target = -1; float hp = 320, hpMax = 320, cd = 2, yaw = 0, orbit = 1, hitFlash = 0; bool alive = true; };
+constexpr float GUNSHIP_ALT = 38, GUNSHIP_SPEED = 30, GUNSHIP_RADIUS = 4.5f;
 struct Fx { FxKind kind; V3 pos; float size; float color[3]; };
 
 // support calls: an orbital strike lands after a warning; an air strike sends bombers over the target
@@ -70,6 +82,11 @@ struct BattleConfig {
     bool supportForAll = false;   // (tests) everyone may call orbital and air strikes, whatever their faction
     int enemyFaction = 0;
     int enemyCount = 3;     // for a baseline-cost faction; cheaper factions field more (see fieldedCount)
+    int enemyFaction2 = -1, enemyCount2 = 0;   // a second enemy (team 2), hostile to everyone: a three-way battle
+    Unlocks enemyUnlocks, enemyUnlocks2;       // what the enemies may build (sandbox: everything their faction has)
+    int gunships = 0;       // enemy (team 1) aircraft
+    bool hold = false;      // objective: hold the zone in the middle for holdSeconds (or destroy everyone)
+    float holdSeconds = 90, holdRadius = 45;
     bool budget = true;     // scale the enemy count by faction cost
     int difficulty = 1;     // 0 easy, 1 normal, 2 hard
     int enemyLegs = -1, enemySize = -1;   // -1: a mix; else every enemy uses this leg layout / size
@@ -93,11 +110,16 @@ struct Battle {
     std::vector<Obstacle> obstacles;
     std::vector<Strike> strikes;
     std::vector<Aircraft> aircraft;
+    std::vector<Fire> fires;
+    std::vector<Gunship> gunships;
+    float holdTime = 0; bool contested = false;   // the hold objective
     std::vector<Fx> fx;            // spawned this step; the app drains it
     std::vector<std::string> log;  // kill feed
     bool autopilot = false;        // the player's mech fights by AI (demos, screenshots, tests)
     float time = 0;
     int winner = -1;               // -1 running, 0 player won, 1 player lost
+    int teamFaction[3] = {0, 0, 0};
+    float spawnX[3] = {0, 0, 0}, spawnZ[3] = {0, 0, 0};
     Rng rng;
 
     void init(const BattleConfig& c);
@@ -108,9 +130,12 @@ struct Battle {
     V3 muzzleWorld(const Mech& m, int hardpoint) const;
     bool callOrbital(Mech& m, V3 target);
     bool callAir(Mech& m, V3 target);
+    // sensors: does `team` see this walker? (range, Tianxia jamming, the Pact's opening reveal)
+    bool sees(int team, const Mech& t) const;
+    float reconLeft(int team) const;   // seconds of the Pact's opening map reveal still running
 };
 
 int fieldedCount(int baseCount, int faction, bool budget);
 
 // Solve a launch direction for an arcing shell. Returns false when out of range.
-bool solveArc(float speed, float g, float dist, float dh, float& pitch);
+bool solveArc(float speed, float g, float dist, float dh, float& pitch, bool low = false);

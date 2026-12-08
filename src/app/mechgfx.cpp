@@ -1,3 +1,4 @@
+#include <string>
 #include "mechgfx.hpp"
 #include <cmath>
 #include <algorithm>
@@ -88,7 +89,11 @@ void drawWeaponModel(const WeaponDef& w, Col pri, Col sec, Col dark, float glow)
         case FireKind::Bullet: {
             bool shot = w.count > 2 && w.spread > 3;
             box(0.7f * s, 0.7f * s, 1.3f * s, sec);
-            if (w.size == 0) {   // twin MG barrels
+            if (std::string(w.id).rfind("rotary", 0) == 0) {   // a rotary cannon: a ring of barrels
+                push(); translate(0, 0, 1.0f * s); barrelRing(0.3f * s, 0.4f * s, dark, 10); pop();
+                for (int k = 0; k < 6; k++) { float a = k * PI / 3; push(); translate(std::cos(a) * 0.17f * s, std::sin(a) * 0.17f * s, 2.0f * s); barrelRing(0.06f * s, 2.4f * s, dark, 5); pop(); }
+                push(); translate(0, 0, 3.0f * s); barrelRing(0.28f * s, 0.15f * s, sec, 10); pop();
+            } else if (w.size == 0) {   // twin MG barrels
                 for (int k = -1; k <= 1; k += 2) { push(); translate(0.18f * k * s, 0, 1.2f * s); barrelRing(0.08f * s, 1.6f * s, dark, 6); pop(); }
             } else if (shot) {   // wide scattergun muzzle
                 push(); translate(0, 0, 1.3f * s); box(0.9f * s, 0.55f * s, 1.5f * s, dark); translate(0, 0, 0.9f * s); box(1.1f * s, 0.7f * s, 0.3f * s, pri); pop();
@@ -120,6 +125,32 @@ void drawWeaponModel(const WeaponDef& w, Col pri, Col sec, Col dark, float glow)
                 box(bw / cols * 0.8f, bh / rows * 0.8f, 0.08f, dark); pop();
             }
             push(); translate(0, bh * 0.5f + 0.06f, 0); box(bw * 0.9f, 0.1f, 1.6f * s, pri); pop();
+            pop();
+            break; }
+        case FireKind::Grenade: {   // a stubby launcher with a drum magazine
+            box(0.8f * s, 0.7f * s, 1.2f * s, sec);
+            push(); translate(0, -0.45f * s, -0.1f * s); rotZ(PI / 2); barrelRing(0.4f * s, 0.6f * s, dark, 10); pop();
+            push(); translate(0, 0.05f * s, 1.2f * s); barrelRing(0.22f * s, 1.4f * s, dark, 8); pop();
+            break; }
+        case FireKind::Melee: {     // a hydraulic ram: piston and a wedged striking head
+            box(0.9f * s, 0.9f * s, 1.2f * s, sec);
+            push(); translate(0, 0, 1.4f * s); barrelRing(0.2f * s, 1.8f * s, {0.6f, 0.6f, 0.62f}, 8); pop();
+            push(); translate(0, 0, 2.5f * s); box(1.3f * s, 1.1f * s, 0.6f * s, dark);
+            translate(0, 0, 0.5f * s); prismY({-0.65f * s, -0.3f * s, 0.65f * s, -0.3f * s, 0, 0.45f * s}, 1.0f * s, pri); pop();
+            break; }
+        case FireKind::Plasma: {    // a bulbous containment chamber with glowing coils
+            box(0.9f * s, 0.9f * s, 1.3f * s, sec);
+            push(); translate(0, 0, 1.2f * s); ellipsoid(0.55f * s, 0.55f * s, 0.75f * s, 5, 10, dark); pop();
+            setEmissive(true);
+            for (int i = 0; i < 3; i++) { push(); translate(0, 0, (0.8f + i * 0.35f) * s); barrelRing(0.58f * s, 0.08f * s, mixc(glowC, {1, 1, 1}, 0.2f + glow * 0.5f), 10); pop(); }
+            push(); translate(0, 0, 2.05f * s); ellipsoid(0.2f * s, 0.2f * s, 0.15f * s, 3, 6, mixc(glowC, {1, 1, 1}, 0.4f + glow * 0.4f)); pop();
+            setEmissive(false);
+            push(); translate(0, 0, 2.2f * s); barrelRing(0.3f * s, 0.6f * s, dark, 8); pop();
+            break; }
+        case FireKind::Sam: {       // two canisters pointed skyward
+            push(); rotX(-0.6f);
+            for (int k = -1; k <= 1; k += 2) { push(); translate(0.3f * k * s, 0, 0.6f * s); barrelRing(0.24f * s, 2.0f * s, sec, 8); translate(0, 0, 1.0f * s); barrelRing(0.18f * s, 0.06f * s, dark, 8); pop(); }
+            push(); translate(0, -0.3f * s, 0.2f * s); box(1.1f * s, 0.25f * s, 1.4f * s, pri); pop();
             pop();
             break; }
         case FireKind::Artillery: {

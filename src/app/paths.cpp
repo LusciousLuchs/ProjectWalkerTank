@@ -70,3 +70,4 @@ void initAppFolder() {
 }
 std::string appFolder() { return gApp; }
 std::string designsFolder() { return gDesigns; }
+std::string campaignsFolder() { return gApp.empty() ? "campaigns" : gApp + "/Campaigns"; }

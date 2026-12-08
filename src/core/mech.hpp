@@ -65,11 +65,18 @@ const Chassis& chassisOf(const MechDesign& d);
 int defaultSize(int legType);    // the size a leg layout came in before sizes were separate (old save files)
 
 // ---------------------------------------------------------------- weapons
-enum class FireKind { Bullet = 0, Beam, Rail, Rocket, Missile, Artillery };
+// The equipment categories of the owner's design workbook (Equipment and Progression sheets). Each weapon has the
+// research tier where it first appears and which factions can build it in the campaign; the sandbox has everything.
+// Damage, costs and timings are placeholders (the workbook leaves the numbers open).
+enum class FireKind { Bullet = 0, Beam, Rail, Rocket, Missile, Artillery, Grenade, Melee, Plasma, Sam };
+
+constexpr unsigned FAC(FactionId f) { return 1u << (int)f; }
+constexpr unsigned ALL_FACTIONS = (1u << FACTION_COUNT) - 1;
 
 struct WeaponDef {
     const char* id;
     const char* name;
+    const char* category;    // the workbook's category: "Autocannons", "Tank cannons", ...
     const char* desc;
     int size;                // 0 S, 1 M, 2 L
     FireKind kind;
@@ -84,17 +91,34 @@ struct WeaponDef {
     int   ammo;              // volleys, -1 = unlimited
     float homing;            // rad/s turn for guided
     float cost;              // thousands
-    int   exclusive;         // faction id, or -1 = anyone
+    int   tier;              // research tier where it first appears (1..4)
+    bool  starter;           // part of every faction's starting kit (if the faction has it at all)
+    unsigned access;         // factions that build it in the campaign (FAC bits)
+    float fire;              // incendiary: strength of the fire it leaves (0 = none)
     float color[3];
 };
 const std::vector<WeaponDef>& weaponList();
-const WeaponDef* findWeapon(const std::string& id);
-bool weaponAllowed(const WeaponDef& w, FactionId f);
-// faction damage multiplier for a weapon: cannon (guns, rails, artillery), energy (lasers) or missile (rockets, missiles)
+const WeaponDef* findWeapon(const std::string& id);   // also takes the ids of older versions
+bool factionBuilds(const WeaponDef& w, FactionId f);
+// faction damage multiplier for a weapon: cannon (guns, rails, artillery), energy (lasers, plasma) or missile
 float damageMul(const TechProfile& t, FireKind k);
 // how well a weapon type does against shields and against armour
 float vsShield(FireKind k);
 float vsArmor(FireKind k);
+bool isGuided(FireKind k);      // missiles and SAMs
+bool isLobbed(FireKind k);      // artillery, mortars, grenades
+const char* kindName(FireKind k);
+
+// What a player (or an enemy) may use: everything in the sandbox, what has been researched in the campaign.
+struct Unlocks {
+    bool all = true;
+    std::vector<std::string> weapons;   // weapon ids
+    unsigned legs = 0x1F;               // ChassisId bits
+    int maxShield = 3;                  // highest shield generator (0 none .. 3 Bulwark array)
+    bool weapon(const WeaponDef& w) const;
+    bool legOk(int legType) const { return all || (legs >> legType & 1); }
+    bool shieldOk(int tier) const { return all || tier <= maxShield; }
+};
 
 // ---------------------------------------------------------------- a design: everything the player makes
 enum Detail { D_SKIRTS = 1, D_SHOULDER = 2, D_ANTENNA = 4, D_EXHAUST = 8, D_MAST = 16, D_VENTS = 32,
@@ -110,7 +134,7 @@ struct MechDesign {
     // build
     int armorTier = 1;        // 0 light, 1 standard, 2 heavy, 3 bulwark
     int reactorTier = 1;      // 0 compact, 1 standard, 2 overdriven
-    int shieldTier = 1;       // 0 none, 1 standard, 2 heavy
+    int shieldTier = 0;       // 0 none, 1 standard, 2 heavy, 3 Bulwark array (researched)
     int heatSinks = 2;
     std::vector<Mount> mounts;
     // look
@@ -143,7 +167,10 @@ MechStats computeStats(const MechDesign& d);
 const WeaponDef* mountWeapon(const MechDesign& d, int hardpoint);   // nullptr if empty
 void setMount(MechDesign& d, int hardpoint, const std::string& weaponId);   // "" clears
 void applyLivery(MechDesign& d, FactionId f);                       // default colours of a faction
-MechDesign autoDesign(FactionId f, ChassisId legs, SizeId size, Rng& rng, int quality /*0..2*/);
+MechDesign autoDesign(FactionId f, ChassisId legs, SizeId size, Rng& rng, int quality /*0..2*/, const Unlocks& u = Unlocks());
+const char* shieldName(int tier);
+// the parts of a design this player hasn't got (campaign): empty when it may deploy
+std::vector<std::string> lockedParts(const MechDesign& d, const Unlocks& u);
 
 // saving
 std::string designToJson(const MechDesign& d);

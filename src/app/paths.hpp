@@ -8,4 +8,5 @@ std::string documentsFolder();   // the player's Documents folder ("" if unknown
 void initAppFolder();            // call once at start: makes the folders, carries over designs from older versions
 std::string appFolder();         // Documents/OAB Foundry/Project Walker ("" = the game's own folder)
 std::string designsFolder();     // where mech designs are saved
+std::string campaignsFolder();   // where campaign saves go (one per faction)
 void openFolder(const std::string& dir);   // show a folder in Explorer / the file manager

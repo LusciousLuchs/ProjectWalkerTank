@@ -2,10 +2,11 @@
 #include <string>
 #include <vector>
 #include "sim.hpp"
+#include "campaign.hpp"
 #include "mechgfx.hpp"
 #include "raylib.h"
 
-enum class Mode { Menu, Pick, Hangar, Setup, Battle, Codex };
+enum class Mode { Menu, Pick, Hangar, Setup, Battle, Codex, CampPick, CampHub };
 
 struct Particle {
     V3 pos, vel; float life = 0, maxLife = 1, size = 1, grow = 0; Col c; bool glow = false; float drag = 0;
@@ -39,6 +40,12 @@ struct Game {
     int screenW = 1280, screenH = 720;
     bool quit = false;
     bool demo = false;                 // autopilot battles (screenshots)
+    // the campaign (when inCampaign, the hangar edits camp.design and only shows what's researched)
+    bool inCampaign = false;
+    Campaign camp;
+    int op = 0;                        // the operation selected / being fought
+    int lastReward = -1;               // research points the last battle earned (-1: not a campaign win)
+    int hubTab = 0;
 
     void init();
     void update(float dt);
@@ -46,6 +53,13 @@ struct Game {
     void startBattle();
     void enterHangar(int faction);
     void saveDesign(); void refreshSaved(); void loadDesign(const std::string& name);
+    Unlocks unlocks() const { return inCampaign ? camp.unlocks() : Unlocks(); }
+    // campaign
+    void startCampaign(int faction, bool fresh);   // load the faction's save (or begin it) and open the hub
+    bool campaignSaved(int faction, Campaign* out = nullptr) const;
+    void saveCampaign();
+    void startOperation(int i);
+    void leaveCampaign();
     V3 aimPoint(bool& hit);
     void spawnFx(float dt);
 };

@@ -11,28 +11,46 @@ See README.md for the feature list, controls, build commands and source layout.
   plus screenshots (`xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1`, `--shot`).
 
 ## The owner's design brief
-- Design the mech, detail it, attach weapons; fight other mechs. Five factions (see src/core/factions.hpp for the
-  faction strengths and weaknesses the owner set, verbatim in the comment there).
+- Design the mech, detail it, attach weapons; fight other mechs. "This game is about making mechs and then fighting
+  them": favour design freedom in the workshop.
 - Walker frames: 2, 3, 4, 6 or 8 legs. The owner: "leg count isn't the only determining factor for weight and size":
   legs and size (light / medium / heavy / super-heavy) are separate choices in any combination (mech.cpp LEGS x SIZES).
-- "This game is about making mechs and then fighting them": favour design freedom in the workshop.
-- The Sankofa League is the lowest tech of the five and the cheapest overall (the owner's call).
-- "The Old Alliance" is named **The Brussels Pact** (the owner's choice; "Pact" in the HUD). It was "The Atlantic Concord" as a working name before that.
-- South America is the **Confederación de Gran Colombia** (the owner's choice; "Gran Colombia" in the HUD), formerly "The Bolivarian Confederation".
-- The Chinese-led bloc is **The Tianxia Compact** (the owner's choice; "Tianxia" in the HUD), formerly "The Eastern Coalition".
-- Africa is **The Sankofa League** (the owner's choice, an homage to Ghana; "Sankofa" in the HUD), formerly "The African Union".
+- **The design workbook is the basis for everything in the campaign** (the owner, Dec 2026:
+  `Project_Walker_Complete_Design.xlsx`; summarised in src/core/factions.hpp and the README). In short: Campaign
+  (pick one of six factions, research, operations; Supreme Commander inspiration) and Sandbox (everything unlocked,
+  unrestricted mixing). All six factions are hostile; no allies. Only walkers are player-controlled; aircraft and
+  infantry may appear as NPCs (gunships are in; infantry not yet). Every faction starts with a biped; no faction leg
+  restrictions; classes biped > tripod > quadruped > hexapod > octopod researched by all. Enemy progression keeps pace
+  with the player's. Tier 1 kit for all: autocannons (35 mm), rockets, SAM (every walker can carry one), ATGM, MG,
+  grenade launchers, melee; tier 2 tank cannons; tier 3 railguns (Gran Colombia only) and lasers (all but GC).
+  Historical names in the workbook are visual inspiration only.
+- **Open in the workbook (placeholders in the code, ask before treating as settled):** every number, the number of tiers
+  (4, provisional), campaign stories and mission structure (12 operations per faction, 3 per front, is ours), Tianxia's
+  endgame, Pact laser timing (we put the Lance at tier 4), the Empire's starter (25 mm chain gun) and shield timing
+  (tier 2), Hawaii, Gran Colombia charged shot vs shields, Sankofa thermal values and their tier 3 (thermite is ours),
+  T'khalif tier 4 (the Saqr salvo is ours), artillery tier (we put mortars at 2, the howitzer at 3), research costs.
+- Faction names (the owner's choices): **The Brussels Pact** ("Pact"), **The Tianxia Compact** ("Tianxia"),
+  **Confederación de Gran Colombia** ("Gran Colombia"), **The Sankofa League** ("Sankofa"), **T'khalif al Hilal**
+  (from the workbook; was "Tahaluf Alhilal"), **The Grand Empire of the Rising Sun** ("Empire", from the workbook).
+- Parked earlier owner calls (from before the workbook and the reset): the Sankofa League as the lowest tech and cheapest
+  faction. Ask before bringing it back.
+- Faction traits in battle (factions.hpp `Trait`): Pact recon (all enemies on sensors for the first 30 s); Tianxia
+  jamming (seen only within 160 m or 2.5 s after firing; missiles at them steer at half rate); Sankofa fires (walkers of
+  other teams inside burn and heat; fires don't stack); Gran Colombia kinetic only; T'khalif missiles; Empire shields.
 
 **Balance reset (Dec 2026, the owner: "we're gonna change up the balance, so remove all strengths and weaknesses for
-now").** Every faction now has the neutral TechProfile (all x1, no field repairs, no exploding reactors, no orbital or
-air support), empty strengths/weaknesses and tech level 0; the UI hides those lines. The brief above is parked until
-the new balance is designed; the old numbers are in commit adf5f72. Still faction-specific: lore, liveries, each
-faction's signature weapon (and the railgun is still Tianxia-only), and the loadouts the AI builds for each faction.
-`BattleConfig::supportForAll` keeps the orbital test running.
+now").** Every faction has the neutral TechProfile (all x1, no field repairs, no exploding reactors, no orbital or air
+support). Factions differ only by equipment and trait. The old numbers are in commit adf5f72; `BattleConfig::supportForAll`
+keeps the orbital test running. Measure with `walker_balance` (full kit) and `walker_balance 1`..`4` (campaign tiers).
 
 ## Technical notes
 - Coordinates: y up, yaw 0 faces +z, positive yaw turns toward +x. A mech's local +x is its LEFT (hardpoint labels
   follow that), and `PlayerInput::strafe` positive moves toward +x.
 - `Battle::step` is deterministic for a given seed and inputs (the tests check this). The app steps it at 120 Hz.
+- Teams: 0 the player, 1 the enemy, 2 a second enemy (three-way). `Mech::seenBy` (bit per team) is the fog of war:
+  AI targets, missile locks, HUD markers and the radar use it. The campaign hangar filters parts through `Unlocks`
+  (sandbox: `all`); `lockedParts` blocks deploying anything not researched. Screenshot scenes: `--scene camppick |
+  camphub | research | operation --faction F --op N --tier T`, battle options `--gunships N --hold --three F --pitch P`.
 - Rendering is raylib immediate mode through `g3::` (draw3d.cpp): convex solids, normals from geometry, one sun.
   Backface culling is off. Batch size is raised to 12000 elements in CMakeLists.txt.
 - Installing and updating (ported from PolyGun, names changed): version in CMakeLists.txt (`project VERSION`,

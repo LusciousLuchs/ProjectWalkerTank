@@ -13,7 +13,7 @@ namespace fs = std::filesystem;
 MechDesign starterDesign(int f) {
     MechDesign d; d.faction = f; d.legType = (int)ChassisId::Tripod; d.size = (int)SizeId::Light;
     d.name = "Prototype"; applyLivery(d, (FactionId)f);
-    setMount(d, 0, "ac40"); setMount(d, 1, "ac40"); setMount(d, 2, "mrack"); setMount(d, 3, "pulse");
+    setMount(d, 0, "ac35"); setMount(d, 1, "ac35"); setMount(d, 2, "atgm"); setMount(d, 3, "mg");
     for (auto& m : d.mounts) if (m.hardpoint == 2) m.group = 2;
     d.emblem = 1 + (f % 5); d.heatSinks = 3;
     return d;
@@ -22,6 +22,7 @@ MechDesign starterDesign(int f) {
 void Game::init() { design = starterDesign(0); refreshSaved(); }
 
 void Game::enterHangar(int f) {
+    inCampaign = false;
     design = starterDesign(f);
     mode = Mode::Hangar; hVis = MechVis(); hWalkZ = 0; firstFrame = true; message.clear();
 }
@@ -53,8 +54,55 @@ void Game::loadDesign(const std::string& name) {
     else message = "That file is not a Project Walker design.";
 }
 
+// ------------------------------------------------------------ campaign
+static fs::path campaignFile(int f) { return fs::u8path(campaignsFolder()) / fs::u8path(std::string(faction(f).shortName) + ".json"); }
+bool Game::campaignSaved(int f, Campaign* out) const {
+    std::ifstream in(campaignFile(f));
+    if (!in) return false;
+    std::stringstream ss; ss << in.rdbuf();
+    Campaign c;
+    if (!campaignFromJson(ss.str(), c) || c.faction != f) return false;
+    if (out) *out = c;
+    return true;
+}
+void Game::saveCampaign() {
+    if (!inCampaign) return;
+    std::error_code ec; fs::create_directories(fs::u8path(campaignsFolder()), ec);
+    std::ofstream o(campaignFile(camp.faction));
+    o << campaignToJson(camp);
+}
+void Game::startCampaign(int f, bool fresh) {
+    if (fresh || !campaignSaved(f, &camp)) camp = newCampaign((FactionId)f);
+    inCampaign = true; design = camp.design; op = 0;
+    auto ops = operations((FactionId)f);
+    for (int i = 0; i < (int)ops.size(); i++) if (camp.opState(i) == 1) { op = i; break; }
+    saveCampaign();
+    mode = Mode::CampHub; hubTab = 0; hVis = MechVis(); firstFrame = true; message.clear();
+}
+void Game::leaveCampaign() { if (inCampaign) { camp.design = design; saveCampaign(); } inCampaign = false; mode = Mode::Menu; }
+void Game::startOperation(int i) {
+    auto ops = operations((FactionId)camp.faction);
+    if (i < 0 || i >= (int)ops.size()) return;
+    const Operation& o = ops[i];
+    camp.design = design; saveCampaign();
+    op = i;
+    BattleConfig c;
+    c.enemyFaction = o.enemy; c.enemyCount = o.count;
+    c.enemyFaction2 = o.enemy2; c.enemyCount2 = o.count2;
+    c.enemyUnlocks = camp.enemyUnlocks(o.enemy);
+    if (o.enemy2 >= 0) c.enemyUnlocks2 = camp.enemyUnlocks(o.enemy2);
+    c.gunships = o.gunships;
+    c.hold = o.objective == Objective::Hold; c.holdSeconds = HOLD_SECONDS; c.holdRadius = HOLD_RADIUS;
+    c.budget = false; c.difficulty = o.difficulty;
+    c.seed = 1000 + camp.faction * 100 + i * 7 + (i < (int)camp.wins.size() ? camp.wins[i] : 0);
+    c.arena = 260;
+    bcfg = c;
+    startBattle();
+}
+
 // ------------------------------------------------------------ battle
 void Game::startBattle() {
+    lastReward = -1;
     bcfg.player = design;
     battle = Battle(); battle.autopilot = demo;
     battle.init(bcfg);
@@ -115,6 +163,12 @@ void Game::spawnFx(float dt) {
             case FxKind::ShieldHit:
                 for (int i = 0; i < 3; i++) emit(*this, f.pos, {frand(-4, 4), frand(-2, 4), frand(-4, 4)}, frand(0.1f, 0.25f), 0.25f, -0.5f, {0.4f, 0.8f, 1.0f}, true);
                 break;
+            case FxKind::Melee:   // a heavy blow: a flash and a spray of sparks
+                emit(*this, f.pos, {0, 0, 0}, 0.15f, f.size * 0.6f, f.size * 3, {1, 0.85f, 0.6f}, true);
+                for (int i = 0; i < 10; i++) emit(*this, f.pos, {frand(-9, 9), frand(2, 10), frand(-9, 9)}, frand(0.2f, 0.5f), 0.22f, -0.3f, {1, 0.75f, 0.35f}, true);
+                shake = std::max(shake, 0.25f);
+                break;
+            case FxKind::Smoke: break;
             case FxKind::Orbital:
                 beams.push_back({f.pos.x, f.pos.z, f.size, 0.7f});
                 emit(*this, {f.pos.x, 2, f.pos.z}, {0, 0, 0}, 0.6f, f.size * 0.6f, f.size * 1.5f, {0.7f, 0.9f, 1.0f}, true);
@@ -129,6 +183,14 @@ void Game::spawnFx(float dt) {
         else if (p.kind == ProjKind::Shell)
             emit(*this, p.pos, {0, 0, 0}, 0.6f, 0.2f, 0.4f, {0.7f, 0.7f, 0.7f}, false);
     }
+    // fires: flames and smoke
+    for (auto& f : battle.fires) {
+        float k = std::min(1.0f, f.t / 2) * f.strength;
+        if (frand(0, 1) < dt * 16 * k) emit(*this, {f.pos.x + frand(-1, 1) * f.r * 0.8f, 0.4f, f.pos.z + frand(-1, 1) * f.r * 0.8f}, {frand(-0.5f, 0.5f), frand(2, 5), frand(-0.5f, 0.5f)}, frand(0.3f, 0.7f), frand(0.5f, 1.1f), -0.6f, {1, frand(0.35f, 0.6f), 0.1f}, true);
+        if (frand(0, 1) < dt * 2.5f * k) emit(*this, {f.pos.x + frand(-1, 1) * f.r * 0.5f, 2, f.pos.z + frand(-1, 1) * f.r * 0.5f}, {frand(-0.4f, 0.4f), frand(3, 5), frand(-0.4f, 0.4f)}, frand(1.5f, 2.5f), 0.7f, 0.8f, {0.16f, 0.15f, 0.14f}, false, 0.3f);
+    }
+    // plasma bolts leave a glow
+    for (auto& p : battle.shots) if (p.kind == ProjKind::Plasma && GetRandomValue(0, 1) == 0) emit(*this, p.pos, {0, 0, 0}, 0.25f, 0.5f, -1.5f, colOf(p.color), true);
     for (auto& w : wrecks) {
         w.t += dt;
         if (w.t > 0.12f) { w.t = 0; emit(*this, {w.x + frand(-1, 1) * w.r * 0.4f, 1.0f, w.z + frand(-1, 1) * w.r * 0.4f}, {frand(-0.5f, 0.5f), frand(3, 6), frand(-0.5f, 0.5f)}, frand(1.5f, 3), w.r * 0.25f, w.r * 0.35f, {0.14f, 0.14f, 0.14f}, false, 0.2f); }
@@ -174,6 +236,8 @@ void Game::update(float dt) {
             static float rest = 0; rest += acc;
             while (rest >= step) { battle.step(step, input); spawnFx(step); rest -= step; input.orbital = input.airStrike = false; }
         }
+        // a campaign win earns research points (once per battle)
+        if (inCampaign && battle.winner == 0 && lastReward < 0) { lastReward = camp.win(op); saveCampaign(); }
         if (demo && battle.player()) camYaw = battle.player()->torsoYaw + 0.6f;
         vis.resize(battle.mechs.size());
         for (size_t i = 0; i < battle.mechs.size(); i++) {
@@ -234,6 +298,7 @@ static void drawShots(Game& g) {
             case ProjKind::Beam: g3::limb(p.pos - dir * 40, p.pos, 0.28f, 0.28f, c); g3::limb(p.pos - dir * 40, p.pos, 0.12f, 0.12f, {1, 1, 1}); break;
             case ProjKind::Rail: g3::limb(p.pos - dir * 70, p.pos, 0.5f, 0.5f, c); g3::limb(p.pos - dir * 70, p.pos, 0.2f, 0.2f, {1, 1, 1}); break;
             case ProjKind::Rocket: case ProjKind::Missile: g3::limb(p.pos - dir * 1.8f, p.pos, 0.28f, 0.28f, {1.0f, 0.85f, 0.5f}); g3::setEmissive(false); g3::limb(p.pos - dir * 1.0f, p.pos + dir * 0.6f, 0.3f, 0.3f, {0.85f, 0.85f, 0.85f}); break;
+            case ProjKind::Plasma: g3::translate(p.pos.x, p.pos.y, p.pos.z); g3::ellipsoid(0.9f, 0.9f, 1.4f, 4, 8, c); g3::ellipsoid(0.45f, 0.45f, 0.7f, 3, 6, {1, 1, 0.9f}); break;
             case ProjKind::Shell: g3::setEmissive(false); g3::translate(p.pos.x, p.pos.y, p.pos.z); g3::ellipsoid(0.5f, 0.5f, 0.7f, 3, 6, {0.25f, 0.25f, 0.27f}); break;
         }
     }
@@ -248,7 +313,7 @@ static MechPose poseOf(const Mech& m, float t) {
 }
 
 void Game::draw3D() {
-    if (mode == Mode::Hangar || mode == Mode::Setup || mode == Mode::Menu || mode == Mode::Pick || mode == Mode::Codex) {
+    if (mode != Mode::Battle) {
         const Chassis& c = chassisOf(design);
         if (hDist <= 0) hDist = c.height * 3.0f + 6;
         float dt = GetFrameTime();
@@ -264,6 +329,10 @@ void Game::draw3D() {
         p.vx = 0;
         std::vector<bool> none; p.hpDestroyed = &none;
         Vector3 tgt = {0, c.height * 0.42f, hWalkZ};
+        if (mode == Mode::CampHub) {   // the operations panel covers the left: frame the walker to the right of it
+            float k = hDist * 0.42f;
+            tgt.x -= std::cos(hYaw) * k; tgt.z += std::sin(hYaw) * k;
+        }
         cam.position = {tgt.x + std::sin(hYaw) * std::cos(hPitch) * hDist, tgt.y + std::sin(hPitch) * hDist, tgt.z + std::cos(hYaw) * std::cos(hPitch) * hDist};
         cam.target = tgt; cam.up = {0, 1, 0}; cam.fovy = 38; cam.projection = CAMERA_PERSPECTIVE;
         ClearBackground({28, 32, 40, 255});
@@ -344,6 +413,43 @@ void Game::draw3D() {
         g3::prismY({-7, -2.5f, 7, -2.5f, 0, 3.5f}, 0.3f, mulc(body, 0.9f));
         g3::push(); g3::translate(0, 1.4f, -3.2f); g3::box(0.2f, 2.4f, 2, body); g3::pop();
         g3::setEmissive(true); g3::push(); g3::translate(0, 0, -4.7f); g3::box(1, 0.8f, 0.4f, {1, 0.6f, 0.2f}); g3::pop(); g3::setEmissive(false);
+    }
+    // gunships: a twin-rotor attack craft in the enemy's colours
+    for (auto& g : battle.gunships) {
+        if (!g.alive) continue;
+        const Faction& f = faction(g.faction);
+        Col body = g.hitFlash > 0 ? Col{1, 0.6f, 0.4f} : colOf(f.primary), dark = colOf(f.secondary);
+        g3::reset(); g3::translate(g.pos.x, g.pos.y, g.pos.z); g3::rotY(g.yaw);
+        float bank = std::clamp(g.vel.x * std::cos(g.yaw) - g.vel.z * std::sin(g.yaw), -20.0f, 20.0f) * 0.01f;
+        g3::rotZ(bank);
+        g3::ellipsoid(1.5f, 1.4f, 4.2f, 6, 10, body);                       // fuselage
+        g3::push(); g3::translate(0, 0.3f, 2.6f); g3::ellipsoid(0.9f, 0.8f, 1.3f, 5, 8, {0.15f, 0.2f, 0.25f}); g3::pop();   // canopy
+        g3::push(); g3::translate(0, 0.4f, -5.5f); g3::box(0.4f, 0.5f, 5, dark); g3::translate(0, 0.9f, -2.2f); g3::box(0.2f, 1.8f, 1.2f, dark); g3::pop();   // tail
+        g3::push(); g3::translate(0, -0.4f, 0); g3::box(7, 0.25f, 1.1f, dark); g3::pop();   // stub wings
+        for (int s = -1; s <= 1; s += 2) {   // gun pods and rotors
+            g3::push(); g3::translate(s * 3.2f, -0.8f, 0.4f); g3::box(0.5f, 0.5f, 2.2f, dark); g3::pop();
+            g3::push(); g3::translate(s * 3.4f, 1.6f, 0); g3::rotY(time * 25 * s);
+            g3::box(9, 0.08f, 0.45f, {0.2f, 0.2f, 0.2f}); g3::box(0.45f, 0.08f, 9, {0.2f, 0.2f, 0.2f}); g3::pop();
+        }
+    }
+    // fires on the ground: a scorched patch
+    for (auto& f : battle.fires) {
+        g3::reset(); g3::translate(f.pos.x, 0.06f, f.pos.z); g3::setAlpha(0.55f); g3::setEmissive(true);
+        float k = 0.6f + 0.4f * std::sin(time * 9 + f.pos.x);
+        g3::frustum(f.r, f.r, 0.02f, 16, {0.55f * k, 0.18f * k, 0.03f});
+        g3::setAlpha(1); g3::setEmissive(false);
+    }
+    // the hold zone
+    if (battle.cfg.hold) {
+        float r = battle.cfg.holdRadius;
+        Col zc = battle.contested ? Col{1, 0.3f, 0.2f} : Col{0.95f, 0.75f, 0.2f};
+        g3::reset(); g3::setEmissive(true);
+        for (int i = 0; i < 40; i++) {
+            float a = i * 6.2831853f / 40;
+            g3::push(); g3::translate(std::sin(a) * r, 0.2f, std::cos(a) * r); g3::rotY(a); g3::box(3.5f, 0.3f, 0.6f, zc); g3::pop();
+        }
+        g3::push(); g3::translate(0, 6, 0); g3::box(0.4f, 12, 0.4f, {0.8f, 0.8f, 0.8f}); g3::translate(1.3f, 5, 0); g3::box(2.6f, 1.6f, 0.1f, zc); g3::pop();
+        g3::setEmissive(false);
     }
     // orbital strikes: a pulsing warning ring, then the beam
     for (auto& st : battle.strikes) {

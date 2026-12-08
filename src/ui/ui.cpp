@@ -62,7 +62,7 @@ static const ImGuiWindowFlags CLEAR = PANEL | ImGuiWindowFlags_NoTitleBar | ImGu
 // ---------------------------------------------------------------- menu
 static void drawMenu() {
     float W = (float)G.screenW, H = (float)G.screenH;
-    positionPanel(W * 0.5f - 280, H * 0.5f - 200, 560, 400);
+    positionPanel(W * 0.5f - 280, H * 0.5f - 220, 560, 460);
     ImGui::Begin("##menu", nullptr, CLEAR);
     ImGui::SetWindowFontScale(3.0f);
     ImGui::PushStyleColor(ImGuiCol_Text, AMBER);
@@ -76,7 +76,8 @@ static void drawMenu() {
     ImGui::SetWindowFontScale(1.0f);
     ImGui::Dummy(ImVec2(0, 40));
     float bx = (560 - 260) * 0.5f;
-    ImGui::SetCursorPosX(bx); if (bigButton("Choose your faction", 260, 50)) G.mode = Mode::Pick;
+    ImGui::SetCursorPosX(bx); if (bigButton("Campaign", 260, 50)) G.mode = Mode::CampPick;
+    ImGui::SetCursorPosX(bx); if (bigButton("Sandbox", 260, 50)) G.mode = Mode::Pick;
     ImGui::SetCursorPosX(bx); if (bigButton("Codex: the world", 260, 50)) G.mode = Mode::Codex;
     ImGui::SetCursorPosX(bx); if (bigButton("Quit", 260, 50)) G.quit = true;
     ImGui::End();
@@ -137,40 +138,230 @@ static bool forcedUpdateScreen() {
 }
 
 // ---------------------------------------------------------------- pick a side
+// the weapons only this faction builds
+static std::string ownEquipment(int f) {
+    std::string out;
+    for (auto& w : weaponList()) {
+        if (w.access == ALL_FACTIONS || !factionBuilds(w, (FactionId)f)) continue;
+        int n = 0; for (int i = 0; i < FACTION_COUNT; i++) if (w.access >> i & 1) n++;
+        if (n != 1) continue;
+        if (!out.empty()) out += ", ";
+        out += w.name;
+    }
+    return out;
+}
+static void colourStrip(const Faction& f, float w) {
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + w, p.y + 8), ImGui::GetColorU32(vec4(f.primary)));
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y + 8), ImVec2(p.x + w, p.y + 14), ImGui::GetColorU32(vec4(f.accent)));
+    ImGui::Dummy(ImVec2(0, 18));
+}
+static void factionCard(const Faction& f, bool campaign) {
+    ImGui::PushStyleColor(ImGuiCol_Text, AMBER); ImGui::TextWrapped("%s", f.name); ImGui::PopStyleColor();
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s", f.region); ImGui::TextWrapped("\"%s\"", f.tagline);
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.95f, 1)); ImGui::TextWrapped("%s", f.traitName); ImGui::PopStyleColor();
+    ImGui::TextWrapped("%s", f.traitDesc);
+    std::string own = ownEquipment((int)f.id);
+    if (!own.empty()) { ImGui::Spacing(); ImGui::TextDisabled("Only they build:"); ImGui::TextWrapped("%s", own.c_str()); }
+    if (campaign) {
+        ImGui::Spacing(); ImGui::TextDisabled("Fronts:");
+        for (int t = 0; t < 4; t++) ImGui::Text("  %d  %s", t + 1, f.theaters[t]);
+    } else {
+        ImGui::Spacing();
+        ImGui::TextWrapped("%s", f.lore);
+    }
+}
 static void drawPick() {
     float W = (float)G.screenW, H = (float)G.screenH;
     positionPanel(10, 10, W - 20, H - 20);
-    ImGui::Begin("Choose your side", nullptr, PANEL);
-    float cw = (W - 20 - 24 - 4 * 8) / 5.0f;
+    ImGui::Begin("Sandbox: choose a faction", nullptr, PANEL);
+    ImGui::TextDisabled("Everything is unlocked here: any frame, any weapon, any mix. The faction sets your colours and who you are.");
+    float cw = (W - 20 - 24 - (FACTION_COUNT - 1) * 8) / FACTION_COUNT;
     for (int i = 0; i < FACTION_COUNT; i++) {
         const Faction& f = faction(i);
-        ImGui::BeginChild(i + 1, ImVec2(cw, H - 100), true);
-        ImVec2 p = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + cw - 16, p.y + 8), ImGui::GetColorU32(vec4(f.primary)));
-        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y + 8), ImVec2(p.x + cw - 16, p.y + 14), ImGui::GetColorU32(vec4(f.accent)));
-        ImGui::Dummy(ImVec2(0, 18));
-        ImGui::PushStyleColor(ImGuiCol_Text, AMBER); ImGui::TextWrapped("%s", f.name); ImGui::PopStyleColor();
-        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)); ImGui::TextWrapped("\"%s\"", f.tagline); ImGui::PopStyleColor();
-        if (f.techLevel > 0) {
-            ImGui::Text("Technology  %d / 10", f.techLevel);
-            ImGui::ProgressBar(f.techLevel / 10.0f, ImVec2(-1, 8), "");
-        }
-        ImGui::Spacing();
-        ImGui::TextWrapped("%s", f.lore);
-        ImGui::Spacing();
-        if (*f.strengths) { ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.55f, 1)); ImGui::TextWrapped("+ %s", f.strengths); ImGui::PopStyleColor(); }
-        if (*f.weaknesses) { ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.55f, 0.50f, 1)); ImGui::TextWrapped("- %s", f.weaknesses); ImGui::PopStyleColor(); }
-        ImGui::Spacing();
-        const WeaponDef* sw = findWeapon(f.signatureWeapon);
-        if (sw) ImGui::TextWrapped("Signature weapon: %s", sw->name);
-        ImGui::SetCursorPosY(ImGui::GetWindowHeight() - 52);
+        ImGui::BeginChild(i + 1, ImVec2(cw, H - 120), true);
+        colourStrip(f, cw - 16);
+        factionCard(f, false);
+        ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + 8, ImGui::GetWindowHeight() - 52));
         ImGui::PushID(i);
-        if (ImGui::Button("Command this faction", ImVec2(-1, 40))) G.enterHangar(i);
+        if (ImGui::Button("Into the workshop", ImVec2(-1, 40))) G.enterHangar(i);
         ImGui::PopID();
         ImGui::EndChild();
         if (i < FACTION_COUNT - 1) ImGui::SameLine();
     }
     if (ImGui::Button("Back")) G.mode = Mode::Menu;
+    ImGui::End();
+}
+
+// ---------------------------------------------------------------- campaign: pick a side
+static void drawCampPick() {
+    float W = (float)G.screenW, H = (float)G.screenH;
+    positionPanel(10, 10, W - 20, H - 20);
+    ImGui::Begin("Campaign: choose your side", nullptr, PANEL);
+    ImGui::TextDisabled("Six powers, no allies. You start with a biped and the basic kit; win operations to earn research points, "
+                        "research new frames and weapons, and the enemy keeps pace.");
+    float cw = (W - 20 - 24 - (FACTION_COUNT - 1) * 8) / FACTION_COUNT;
+    static int confirm = -1;
+    for (int i = 0; i < FACTION_COUNT; i++) {
+        const Faction& f = faction(i);
+        ImGui::BeginChild(i + 1, ImVec2(cw, H - 120), true);
+        colourStrip(f, cw - 16);
+        factionCard(f, true);
+        Campaign c; bool saved = G.campaignSaved(i, &c);
+        float y = ImGui::GetWindowHeight() - (saved ? 100 : 52);
+        ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + 8, y));
+        ImGui::PushID(i);
+        if (saved) {
+            int won = 0; for (int w : c.wins) if (w > 0) won++;
+            char lab[64]; snprintf(lab, sizeof lab, "Continue  (%d of 12 won)", won);
+            if (ImGui::Button(lab, ImVec2(-1, 40))) G.startCampaign(i, false);
+            if (confirm == i) {
+                if (ImGui::Button("Yes, start over", ImVec2(-80, 32))) { confirm = -1; G.startCampaign(i, true); }
+                ImGui::SameLine(); if (ImGui::Button("No", ImVec2(-1, 32))) confirm = -1;
+            } else if (ImGui::Button("Start over", ImVec2(-1, 32))) confirm = i;
+        } else if (ImGui::Button("Begin the campaign", ImVec2(-1, 40))) G.startCampaign(i, true);
+        ImGui::PopID();
+        ImGui::EndChild();
+        if (i < FACTION_COUNT - 1) ImGui::SameLine();
+    }
+    if (ImGui::Button("Back")) { confirm = -1; G.mode = Mode::Menu; }
+    ImGui::End();
+}
+
+static void weaponTooltip(const WeaponDef& w) {
+    ImGui::BeginTooltip(); ImGui::PushTextWrapPos(340);
+    ImGui::TextColored(AMBER, "%s", w.name); ImGui::SameLine(); ImGui::TextDisabled("%s, tier %d", w.category, w.tier);
+    ImGui::TextWrapped("%s", w.desc);
+    ImGui::Text("Damage %.0f%s   Cycle %.1fs   Range %.0fm", w.damage, w.count > 1 ? (" x" + std::to_string(w.count)).c_str() : "", w.cooldown, w.range);
+    ImGui::Text("Heat %.0f   %.1f t   [%s slot]%s", w.heat, w.mass, SIZE_TAG[w.size], w.fire > 0 ? "   Sets fires" : "");
+    ImGui::PopTextWrapPos(); ImGui::EndTooltip();
+}
+
+// ---------------------------------------------------------------- campaign hub: operations and research
+static void hubOperations(float panelH) {
+    Campaign& c = G.camp;
+    auto ops = operations((FactionId)c.faction);
+    ImGui::BeginChild("oplist", ImVec2(250, panelH - 60), true);
+    for (int i = 0; i < (int)ops.size(); i++) {
+        if (i % 3 == 0) { if (i) ImGui::Spacing(); ImGui::TextColored(AMBER, "%d  %s", ops[i].tier, ops[i].theater.c_str()); }
+        int st = c.opState(i);
+        ImGui::PushID(i);
+        char lab[96]; snprintf(lab, sizeof lab, "%s %s", st == 2 ? "[won]" : st == 1 ? "  >  " : "  -  ", ops[i].name.c_str() + 10);
+        if (st == 0) ImGui::BeginDisabled();
+        if (ImGui::Selectable(lab, G.op == i)) G.op = i;
+        if (st == 0) ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+    ImGui::BeginChild("brief", ImVec2(0, panelH - 60), true);
+    const Operation& o = ops[std::clamp(G.op, 0, (int)ops.size() - 1)];
+    ImGui::SetWindowFontScale(1.3f); ImGui::TextColored(AMBER, "%s", o.name.c_str()); ImGui::SetWindowFontScale(1.0f);
+    ImGui::TextDisabled("%s  -  front %d  -  %s", o.theater.c_str(), o.tier, objectiveName(o.objective));
+    ImGui::Separator();
+    ImGui::TextWrapped("%s", o.brief.c_str());
+    ImGui::Spacing();
+    auto enemyLine = [&](int f, int n) {
+        ImGui::Bullet(); ImGui::TextColored(vec4(faction(f).accent), "%s", faction(f).name);
+        ImGui::SameLine(); ImGui::TextDisabled("%d walker%s  -  %s", n, n == 1 ? "" : "s", faction(f).traitName);
+    };
+    enemyLine(o.enemy, o.count);
+    if (o.enemy2 >= 0) enemyLine(o.enemy2, o.count2);
+    if (o.gunships) { ImGui::Bullet(); ImGui::Text("%d gunship%s", o.gunships, o.gunships == 1 ? "" : "s"); }
+    static const char* DIFF[3] = {"Recruit", "Veteran", "Elite"};
+    ImGui::TextWrapped("Enemy pilots: %s.   Enemy technology: tier %d (it keeps pace with yours).", DIFF[o.difficulty], c.tier());
+    int st = c.opState(G.op);
+    ImGui::Text("Reward: %d research points%s", st == 2 ? std::max(1, o.reward / 3) : o.reward, st == 2 ? " (replay)" : "");
+    ImGui::Spacing(); ImGui::Separator();
+    auto locked = lockedParts(G.design, c.unlocks());
+    MechStats ms = computeStats(G.design);
+    ImGui::Text("Your walker: %s", G.design.name.c_str());
+    ImGui::TextDisabled("%s, %d weapons, %.0f t", chassisOf(G.design).name.c_str(), ms.weapons, ms.mass);
+    if (!locked.empty()) {
+        std::string l; for (auto& x : locked) l += (l.empty() ? "" : ", ") + x;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.45f, 0.35f, 1));
+        ImGui::TextWrapped("Not researched yet: %s. Change them in the workshop.", l.c_str());
+        ImGui::PopStyleColor();
+    }
+    if (ms.weapons == 0) ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "It has no weapons.");
+    ImGui::Spacing();
+    if (ImGui::Button("Workshop", ImVec2(180, 40))) { G.mode = Mode::Hangar; G.hVis = MechVis(); G.firstFrame = true; }
+    ImGui::SameLine();
+    bool can = st > 0 && locked.empty() && ms.weapons > 0;
+    if (!can) ImGui::BeginDisabled();
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.20f, 0.12f, 1));
+    if (ImGui::Button("DEPLOY", ImVec2(-1, 40))) G.startOperation(G.op);
+    ImGui::PopStyleColor();
+    if (!can) ImGui::EndDisabled();
+    ImGui::EndChild();
+}
+
+static void hubResearch(float panelH) {
+    Campaign& c = G.camp;
+    auto tree = researchTree((FactionId)c.faction);
+    ImGui::TextWrapped("Research costs points earned in operations. Research %d items of a tier to open the next. "
+                       "The enemy's technology rises with your highest open tier.", TIER_GATE);
+    float cw = (ImGui::GetContentRegionAvail().x - 3 * 8) / TIERS;
+    for (int t = 1; t <= TIERS; t++) {
+        ImGui::BeginChild(t, ImVec2(cw, panelH - 100), true);
+        bool open = c.tierOpen(t);
+        ImGui::TextColored(open ? AMBER : ImVec4(0.5f, 0.5f, 0.5f, 1), "Tier %d", t);
+        ImGui::SameLine(); ImGui::TextDisabled(open ? "%d researched" : "locked", c.researchedIn(t));
+        ImGui::Separator();
+        static const char* KIND[3] = {"Frames", "Weapons", "Shields"};
+        for (int k = 0; k < 3; k++) {
+            bool header = false;
+            for (auto& it : tree) {
+                if (it.tier != t || (int)it.kind != k) continue;
+                if (!header) { ImGui::Spacing(); ImGui::TextDisabled("%s", KIND[k]); header = true; }
+                ImGui::PushID(it.id.c_str());
+                std::string why = c.blocker(it);
+                bool done = why == "Researched";
+                if (done) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1), "  %s", it.name.c_str());
+                else {
+                    char lab[96]; snprintf(lab, sizeof lab, "%s  (%d)", it.name.c_str(), it.cost);
+                    bool ok = why.empty();
+                    if (!ok) ImGui::BeginDisabled();
+                    if (ImGui::Button(lab, ImVec2(-1, 0))) c.research(it.id), G.saveCampaign();
+                    if (!ok) ImGui::EndDisabled();
+                }
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                    const WeaponDef* w = it.kind == ResearchKind::Weapon ? findWeapon(it.weapon) : nullptr;
+                    if (w) weaponTooltip(*w);
+                    else { ImGui::BeginTooltip(); ImGui::PushTextWrapPos(320); ImGui::TextWrapped("%s", it.desc.c_str()); ImGui::PopTextWrapPos(); ImGui::EndTooltip(); }
+                    if (!done && !why.empty()) ImGui::SetTooltip("%s", why.c_str());
+                }
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndChild();
+        if (t < TIERS) ImGui::SameLine();
+    }
+}
+
+static void drawCampHub() {
+    float W = (float)G.screenW, H = (float)G.screenH;
+    Campaign& c = G.camp; const Faction& f = faction(c.faction);
+    positionPanel(0, 0, W, 48);
+    ImGui::Begin("##hubtop", nullptr, CLEAR);
+    ImGui::SetCursorPos(ImVec2(12, 8));
+    if (ImGui::Button("< Menu")) { G.leaveCampaign(); ImGui::End(); return; }
+    ImGui::SameLine(); ImGui::TextColored(vec4(f.accent), "%s", f.name);
+    ImGui::SameLine(); ImGui::TextDisabled("  |  ");
+    ImGui::SameLine(); if (ImGui::RadioButton("Operations", G.hubTab == 0)) G.hubTab = 0;
+    ImGui::SameLine(); if (ImGui::RadioButton("Research", G.hubTab == 1)) G.hubTab = 1;
+    ImGui::SameLine(); if (ImGui::Button("Workshop")) { G.mode = Mode::Hangar; G.hVis = MechVis(); G.firstFrame = true; }
+    ImGui::SameLine(W - 330);
+    ImGui::TextColored(AMBER, "Research points  %d", c.rp);
+    ImGui::SameLine(); ImGui::TextDisabled("   Tier %d", c.tier());
+    ImGui::End();
+    float pw = G.hubTab == 0 ? std::min(820.0f, W * 0.6f) : W - 20, ph = H - 62;
+    positionPanel(10, 52, pw, ph);
+    ImGui::Begin(G.hubTab == 0 ? "Operations" : "Research", nullptr, PANEL);
+    if (G.hubTab == 0) hubOperations(ph); else hubResearch(ph);
     ImGui::End();
 }
 
@@ -183,13 +374,15 @@ static void drawCodex() {
     ImGui::SameLine(); ImGui::TextDisabled("  The world, the machines and the guns.");
     if (ImGui::BeginTabBar("codex")) {
         if (ImGui::BeginTabItem("Powers")) {
-            ImGui::TextWrapped("Several decades after the old order broke, five blocs are vying for the world. They fight with walkers because wheels and tracks cannot cross what is left of the roads.");
+            ImGui::TextWrapped("Several decades after the old order broke, six powers are vying for the world, and none of them has a friend. They fight with walkers because wheels and tracks cannot cross what is left of the roads.");
             for (int i = 0; i < FACTION_COUNT; i++) {
                 const Faction& f = faction(i);
                 if (ImGui::CollapsingHeader(f.name, ImGuiTreeNodeFlags_DefaultOpen)) {
+                    ImGui::TextDisabled("%s", f.region);
                     ImGui::TextWrapped("%s", f.lore);
-                    if (*f.strengths) ImGui::TextDisabled("Strengths: %s", f.strengths);
-                    if (*f.weaknesses) ImGui::TextDisabled("Weaknesses: %s", f.weaknesses);
+                    ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s:", f.traitName); ImGui::SameLine(); ImGui::TextWrapped("%s", f.traitDesc);
+                    std::string own = ownEquipment(i);
+                    if (!own.empty()) ImGui::TextDisabled("Only they build: %s", own.c_str());
                     // only what differs from the baseline
                     const TechProfile& t = f.tech;
                     std::string line;
@@ -249,20 +442,31 @@ static void drawCodex() {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Weapons")) {
-            if (ImGui::BeginTable("wp", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY)) {
-                const char* h[] = {"Weapon", "Size", "Damage", "Rate (s)", "Range m", "Heat", "Mass t", "Faction"};
+            ImGui::TextDisabled("Tier: when it can be researched in the campaign. In the sandbox everything is open to everyone.");
+            if (ImGui::BeginTable("wp", 10, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY)) {
+                const char* h[] = {"Weapon", "Type", "Tier", "Size", "Damage", "Rate (s)", "Range m", "Heat", "Mass t", "Built by"};
                 for (auto s : h) ImGui::TableSetupColumn(s);
                 ImGui::TableHeadersRow();
                 for (auto& w : weaponList()) {
                     ImGui::TableNextRow();
-                    ImGui::TableNextColumn(); ImGui::Text("%s", w.name); if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", w.desc);
+                    ImGui::TableNextColumn(); ImGui::Text("%s", w.name); if (ImGui::IsItemHovered()) weaponTooltip(w);
+                    ImGui::TableNextColumn(); ImGui::TextDisabled("%s", w.category);
+                    ImGui::TableNextColumn(); ImGui::Text("%d%s", w.tier, w.starter ? " (start)" : "");
                     ImGui::TableNextColumn(); ImGui::Text("%s", SIZE_TAG[w.size]);
                     ImGui::TableNextColumn(); if (w.count > 1) ImGui::Text("%.0f x %d", w.damage, w.count); else ImGui::Text("%.0f", w.damage);
                     ImGui::TableNextColumn(); ImGui::Text("%.1f", w.cooldown);
                     ImGui::TableNextColumn(); ImGui::Text("%.0f", w.range);
                     ImGui::TableNextColumn(); ImGui::Text("%.0f", w.heat);
                     ImGui::TableNextColumn(); ImGui::Text("%.1f", w.mass);
-                    ImGui::TableNextColumn(); ImGui::Text("%s", w.exclusive < 0 ? "Any" : faction(w.exclusive).shortName);
+                    ImGui::TableNextColumn();
+                    if (w.access == ALL_FACTIONS) ImGui::Text("Everyone");
+                    else {
+                        std::string who; int n = 0;
+                        for (int i = 0; i < FACTION_COUNT; i++) if (w.access >> i & 1) n++;
+                        bool allBut = n == FACTION_COUNT - 1;
+                        for (int i = 0; i < FACTION_COUNT; i++) if (((w.access >> i & 1) != 0) != allBut) { if (!who.empty()) who += ", "; who += faction(i).shortName; }
+                        ImGui::Text("%s%s", allBut ? "All but " : "", who.c_str());
+                    }
                 }
                 ImGui::EndTable();
             }
@@ -283,25 +487,31 @@ static const char* PATTERNS[5] = {"Solid", "Two-tone belt", "Racing stripes", "C
 static const char* EMBLEMS[6] = {"None", "Star", "Crescent", "Hexagon", "Chevrons", "Ring"};
 static const char* DETAIL_NAMES[10] = {"Side skirts", "Shoulder armour", "Antennae", "Exhaust stacks", "Sensor mast", "Vent slats", "Toes", "Spikes", "Floodlights", "Cockpit cage"};
 
-static void clampDesignToFaction(MechDesign& d) {
+// drops weapons that no longer fit the frame's hardpoints
+static void clampDesignToFrame(MechDesign& d) {
     const Chassis& c = chassisOf(d);
     for (int i = (int)d.mounts.size() - 1; i >= 0; i--) {
         const WeaponDef* w = findWeapon(d.mounts[i].weapon);
-        if (!w || d.mounts[i].hardpoint >= (int)c.hardpoints.size() || w->size > c.hardpoints[d.mounts[i].hardpoint].size || !weaponAllowed(*w, (FactionId)d.faction))
+        if (!w || d.mounts[i].hardpoint >= (int)c.hardpoints.size() || w->size > c.hardpoints[d.mounts[i].hardpoint].size)
             d.mounts.erase(d.mounts.begin() + i);
     }
 }
 
-static void frameChanged(MechDesign& d) { clampDesignToFaction(d); G.hVis = MechVis(); G.hDist = 0; }
+static void frameChanged(MechDesign& d) { clampDesignToFrame(d); G.hVis = MechVis(); G.hDist = 0; }
 static void tabChassis(MechDesign& d) {
     title("Legs");
+    Unlocks u = G.unlocks();
     for (int i = 0; i < CHASSIS_COUNT; i++) {
         const LegType& L = legType(i);
         ImGui::PushID(i);
         char lab[48]; snprintf(lab, sizeof lab, "%d  %s", L.legs, L.name);
+        bool ok = u.legOk(i);
+        if (!ok) ImGui::BeginDisabled();
         if (ImGui::Selectable(lab, d.legType == i, 0, ImVec2(118, 0))) { d.legType = i; frameChanged(d); }
+        if (!ok) ImGui::EndDisabled();
         ImGui::SameLine(130);
-        ImGui::TextDisabled("speed %.2f  load %.2f  aim %.2f", L.speed, L.load, L.stability);
+        if (ok) ImGui::TextDisabled("speed %.2f  load %.2f  aim %.2f", L.speed, L.load, L.stability);
+        else ImGui::TextDisabled("research it first");
         ImGui::PopID();
     }
     ImGui::PushTextWrapPos(0); ImGui::TextDisabled("%s", legType(d.legType).desc); ImGui::PopTextWrapPos();
@@ -329,6 +539,7 @@ static void tabChassis(MechDesign& d) {
 static void tabArms(MechDesign& d) {
     const Chassis& c = chassisOf(d);
     ImGui::TextDisabled("Pick a weapon for each hardpoint. A bigger slot takes a smaller gun. Group 1 fires on left click, group 2 on right click.");
+    Unlocks u = G.unlocks();
     for (int i = 0; i < (int)c.hardpoints.size(); i++) {
         const Hardpoint& h = c.hardpoints[i];
         ImGui::PushID(i);
@@ -339,15 +550,10 @@ static void tabArms(MechDesign& d) {
         if (ImGui::BeginCombo("##w", cur ? cur->name : "(empty)")) {
             if (ImGui::Selectable("(empty)", !cur)) setMount(d, i, "");
             for (auto& w : weaponList()) {
-                if (w.size > h.size || !weaponAllowed(w, (FactionId)d.faction)) continue;
-                char lab[128]; snprintf(lab, sizeof lab, "[%s] %s%s", SIZE_TAG[w.size], w.name, w.exclusive >= 0 ? "  *" : "");
+                if (w.size > h.size || !u.weapon(w)) continue;
+                char lab[128]; snprintf(lab, sizeof lab, "[%s] %s", SIZE_TAG[w.size], w.name);
                 if (ImGui::Selectable(lab, cur == &w)) setMount(d, i, w.id);
-                if (ImGui::IsItemHovered()) {
-                    ImGui::BeginTooltip(); ImGui::PushTextWrapPos(320);
-                    ImGui::TextWrapped("%s", w.desc);
-                    ImGui::Text("Damage %.0f%s   Cycle %.1fs   Range %.0fm   Heat %.0f   %.1ft", w.damage, w.count > 1 ? (" x" + std::to_string(w.count)).c_str() : "", w.cooldown, w.range, w.heat, w.mass);
-                    ImGui::PopTextWrapPos(); ImGui::EndTooltip();
-                }
+                if (ImGui::IsItemHovered()) weaponTooltip(w);
             }
             ImGui::EndCombo();
         }
@@ -356,7 +562,8 @@ static void tabArms(MechDesign& d) {
                 ImGui::SameLine(); ImGui::SetNextItemWidth(50);
                 int g = m.group; if (ImGui::SliderInt("##g", &g, 1, 2, "G%d")) m.group = g;
             }
-            ImGui::TextDisabled("%s", cur->desc);
+            if (!u.weapon(*cur)) ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "Not researched: swap it before you deploy.");
+            else ImGui::TextDisabled("%s", cur->desc);
         }
         ImGui::PopID();
     }
@@ -372,8 +579,12 @@ static void tabSystems(MechDesign& d) {
     ImGui::Spacing(); ImGui::TextUnformatted("Reactor");
     for (int i = 0; i < 3; i++) { if (ImGui::RadioButton(REACTOR_NAMES[i], d.reactorTier == i)) d.reactorTier = i; }
     ImGui::Spacing(); ImGui::TextUnformatted("Shield generator");
-    static const char* SH[3] = {"None", "Standard shield", "Heavy shield"};
-    for (int i = 0; i < 3; i++) { if (ImGui::RadioButton(SH[i], d.shieldTier == i)) d.shieldTier = i; }
+    Unlocks u = G.unlocks();
+    for (int i = 0; i < 4; i++) {
+        if (!u.shieldOk(i)) continue;
+        if (ImGui::RadioButton(shieldName(i), d.shieldTier == i)) d.shieldTier = i;
+    }
+    if (!u.shieldOk(1)) ImGui::TextDisabled("(shield generators are researched in the campaign)");
     ImGui::TextDisabled("Shields soak damage before armour and recharge after %.0f seconds out of fire. Lasers strip them fast; bullets and railguns glance off. They draw reactor power.", 3.0f);
     ImGui::Spacing(); ImGui::TextUnformatted("Heat sinks");
     ImGui::SetNextItemWidth(-1); ImGui::SliderInt("##hs", &d.heatSinks, 0, 8);
@@ -448,11 +659,17 @@ static void statsPanel(const MechDesign& d) {
     ImGui::Text("Alpha strike %.0f   Turn %.0f deg/s   Aim x%.2f", s.alpha, s.turn, s.stability);
     ImGui::Text("Requisition cost  %.0fk", s.cost);
     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.45f, 0.35f, 1)); for (auto& w : s.warnings) ImGui::TextWrapped("! %s", w.c_str()); ImGui::PopStyleColor();
+    auto locked = lockedParts(d, G.unlocks());
+    if (!locked.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.45f, 0.35f, 1));
+        std::string l; for (auto& x : locked) l += (l.empty() ? "" : ", ") + x;
+        ImGui::TextWrapped("! Not researched: %s", l.c_str());
+        ImGui::PopStyleColor();
+    }
     ImGui::Separator();
     ImGui::TextColored(AMBER, "%s", f.name);
     ImGui::PushTextWrapPos(0);
-    if (*f.strengths) ImGui::TextDisabled("+ %s", f.strengths);
-    if (*f.weaknesses) ImGui::TextDisabled("- %s", f.weaknesses);
+    ImGui::TextDisabled("%s: %s", f.traitName, f.traitDesc);
     ImGui::PopTextWrapPos();
 }
 
@@ -463,17 +680,25 @@ static void drawHangar() {
     positionPanel(0, 0, W, 48);
     ImGui::Begin("##top", nullptr, CLEAR);
     ImGui::SetCursorPos(ImVec2(12, 8));
-    if (ImGui::Button("< Menu")) G.mode = Mode::Menu;
-    ImGui::SameLine(); ImGui::SetNextItemWidth(290);
-    if (ImGui::BeginCombo("##fac", faction(d.faction).name)) {
-        for (int i = 0; i < FACTION_COUNT; i++) if (ImGui::Selectable(faction(i).name, d.faction == i)) { d.faction = i; clampDesignToFaction(d); applyLivery(d, (FactionId)i); }
-        ImGui::EndCombo();
+    if (G.inCampaign) {
+        if (ImGui::Button("< Operations")) { G.camp.design = d; G.saveCampaign(); G.mode = Mode::CampHub; }
+        ImGui::SameLine(); ImGui::TextColored(vec4(faction(d.faction).accent), "%s", faction(d.faction).name);
+        ImGui::SameLine(); ImGui::TextDisabled(" research points %d", G.camp.rp);
+    } else {
+        if (ImGui::Button("< Menu")) G.mode = Mode::Menu;
+        ImGui::SameLine(); ImGui::SetNextItemWidth(290);
+        if (ImGui::BeginCombo("##fac", faction(d.faction).name)) {
+            for (int i = 0; i < FACTION_COUNT; i++) if (ImGui::Selectable(faction(i).name, d.faction == i)) { d.faction = i; applyLivery(d, (FactionId)i); }
+            ImGui::EndCombo();
+        }
     }
     ImGui::SameLine(); ImGui::Checkbox("Walk", &G.walkPreview);
     ImGui::SameLine(); ImGui::Checkbox("Rotate", &G.autoRotate);
     ImGui::SameLine(W - 250);
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.20f, 0.12f, 1));
-    if (ImGui::Button("DEPLOY  >", ImVec2(230, 32))) G.mode = Mode::Setup;
+    if (ImGui::Button(G.inCampaign ? "TO THE OPERATIONS  >" : "DEPLOY  >", ImVec2(230, 32))) {
+        if (G.inCampaign) { G.camp.design = d; G.saveCampaign(); G.mode = Mode::CampHub; } else G.mode = Mode::Setup;
+    }
     ImGui::PopStyleColor();
     ImGui::End();
 
@@ -505,7 +730,7 @@ static void drawHangar() {
 // ---------------------------------------------------------------- deployment setup
 static void drawSetup() {
     float W = (float)G.screenW, H = (float)G.screenH;
-    positionPanel(W * 0.5f - 260, H * 0.5f - 250, 520, 500);
+    positionPanel(W * 0.5f - 270, H * 0.5f - 300, 540, 600);
     ImGui::Begin("Deploy", nullptr, PANEL);
     BattleConfig& b = G.bcfg;
     ImGui::TextColored(AMBER, "Skirmish: %s vs.", G.design.name.c_str());
@@ -515,19 +740,31 @@ static void drawSetup() {
         ImGui::EndCombo();
     }
     const Faction& f = faction(b.enemyFaction);
-    ImGui::Spacing(); ImGui::TextWrapped("%s", f.lore); ImGui::Spacing();
-    if (*f.strengths) ImGui::TextDisabled("+ %s", f.strengths);
-    if (*f.weaknesses) ImGui::TextDisabled("- %s", f.weaknesses);
+    ImGui::Spacing(); ImGui::TextWrapped("%s: %s", f.traitName, f.traitDesc); ImGui::Spacing();
+    ImGui::SliderInt("Walkers", &b.enemyCount, 1, 8);
     ImGui::Separator();
-    ImGui::SliderInt("Enemy budget", &b.enemyCount, 1, 8);
-    ImGui::Checkbox("Equal budgets (cheaper factions field more walkers)", &b.budget);
-    ImGui::TextDisabled("%s will field %d walker%s.", faction(b.enemyFaction).shortName, fieldedCount(b.enemyCount, b.enemyFaction, b.budget), fieldedCount(b.enemyCount, b.enemyFaction, b.budget) == 1 ? "" : "s");
+    bool three = b.enemyFaction2 >= 0;
+    if (ImGui::Checkbox("Three-way battle: a second enemy, hostile to both of you", &three)) {
+        b.enemyFaction2 = three ? (b.enemyFaction + 1) % FACTION_COUNT : -1;
+        if (three && b.enemyCount2 < 1) b.enemyCount2 = 2;
+    }
+    if (b.enemyFaction2 >= 0) {
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::BeginCombo("##enemy2", faction(b.enemyFaction2).name)) {
+            for (int i = 0; i < FACTION_COUNT; i++) if (ImGui::Selectable(faction(i).name, b.enemyFaction2 == i)) b.enemyFaction2 = i;
+            ImGui::EndCombo();
+        }
+        ImGui::SliderInt("Its walkers", &b.enemyCount2, 1, 8);
+    }
+    ImGui::SliderInt("Enemy gunships", &b.gunships, 0, 4);
+    ImGui::Checkbox("Hold the ground (90 s in the marked zone, or destroy everyone)", &b.hold);
+    b.budget = false;
     const char* diffs[3] = {"Recruit", "Veteran", "Elite"};
     ImGui::Combo("Skill", &b.difficulty, diffs, 3);
     ImGui::InputInt("Map seed", &b.seed);
     ImGui::Separator();
     ImGui::TextWrapped("WASD move, mouse aims your torso, left click fires group 1, right click fires group 2, Esc pauses.");
-    if (faction(G.design.faction).tech.orbital) ImGui::TextWrapped("Brussels Pact support: Q calls an orbital strike on the crosshair, E calls in a bomber run.");
+    if (faction(G.design.faction).tech.orbital) ImGui::TextWrapped("Support: Q calls an orbital strike on the crosshair, E calls in a bomber run.");
     ImGui::Spacing();
     if (ImGui::Button("Back to the hangar", ImVec2(200, 40))) G.mode = Mode::Hangar;
     ImGui::SameLine();
@@ -556,7 +793,7 @@ static void drawHud() {
     }
     // enemy markers and names over the top of them
     for (auto& m : B.mechs) {
-        if (!m.alive || m.team == 0) continue;
+        if (!m.alive || m.team == 0 || !(m.seenBy & 1)) continue;
         const Chassis& c = chassisOf(m.design);
         Vector2 sp = GetWorldToScreen({m.x, c.height + 2.0f, m.z}, G.cam);
         Vector3 rel = {m.x - G.cam.position.x, 0, m.z - G.cam.position.z};
@@ -566,16 +803,30 @@ static void drawHud() {
         float frac = (m.armor + m.structure) / std::max(1.0f, m.armorMax + m.structureMax);
         float bw = 46;
         dl->AddRectFilled(ImVec2(sp.x - bw / 2, sp.y), ImVec2(sp.x + bw / 2, sp.y + 5), IM_COL32(0, 0, 0, 160));
-        dl->AddRectFilled(ImVec2(sp.x - bw / 2, sp.y), ImVec2(sp.x - bw / 2 + bw * frac, sp.y + 5), IM_COL32(230, 70, 55, 230));
-        char t[96]; snprintf(t, sizeof t, "%s  %.0fm", m.design.name.c_str(), d);
+        ImU32 tc = m.team == 2 ? IM_COL32(240, 160, 60, 230) : IM_COL32(230, 70, 55, 230);
+        dl->AddRectFilled(ImVec2(sp.x - bw / 2, sp.y), ImVec2(sp.x - bw / 2 + bw * frac, sp.y + 5), tc);
+        char t[96]; snprintf(t, sizeof t, "%s %s  %.0fm", faction(m.design.faction).shortName, m.design.name.c_str(), d);
         dl->AddText(ImVec2(sp.x - ImGui::CalcTextSize(t).x / 2, sp.y - 16), IM_COL32(255, 200, 190, 230), t);
+    }
+    // gunships: a bracket and a health bar
+    for (auto& g : B.gunships) {
+        if (!g.alive) continue;
+        Vector3 rel = {g.pos.x - G.cam.position.x, 0, g.pos.z - G.cam.position.z};
+        Vector3 fwd = {G.cam.target.x - G.cam.position.x, 0, G.cam.target.z - G.cam.position.z};
+        if (rel.x * fwd.x + rel.z * fwd.z <= 0) continue;
+        Vector2 sp = GetWorldToScreen({g.pos.x, g.pos.y, g.pos.z}, G.cam);
+        ImU32 gc = IM_COL32(255, 150, 60, 230);
+        dl->AddRect(ImVec2(sp.x - 14, sp.y - 10), ImVec2(sp.x + 14, sp.y + 10), gc, 2, 0, 1.5f);
+        dl->AddRectFilled(ImVec2(sp.x - 14, sp.y + 13), ImVec2(sp.x - 14 + 28 * std::max(0.0f, g.hp / g.hpMax), sp.y + 16), gc);
+        dl->AddText(ImVec2(sp.x - 26, sp.y - 26), gc, "GUNSHIP");
     }
     // player bars
     float bx = 20, by = H - 170;
     const TechProfile& pt = faction(p->design.faction).tech;
     bool support = pt.orbital || pt.airSupport;
-    by -= 22 + (support ? 50 : 0);
-    ImGui::SetNextWindowPos(ImVec2(bx, by)); ImGui::SetNextWindowSize(ImVec2(300, 172 + (support ? 50.0f : 0.0f)));
+    int extra = (support ? 2 : 0) + (B.cfg.hold ? 1 : 0) + 1;
+    by -= 22 + extra * 24;
+    ImGui::SetNextWindowPos(ImVec2(bx, by)); ImGui::SetNextWindowSize(ImVec2(300, 172 + extra * 24.0f));
     ImGui::Begin("##bars", nullptr, PANEL | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
     char t[64];
     snprintf(t, sizeof t, "%.0f", p->shield); bar("Shield", p->shield / std::max(1.0f, p->shieldMax), t, ImVec4(0.35f, 0.85f, 0.95f, 1));
@@ -586,7 +837,19 @@ static void drawHud() {
     snprintf(t, sizeof t, "%.0f m/s", p->speedNow); bar("Speed", p->speedNow / std::max(1.0f, p->stats.speed), t, ImVec4(0.4f, 0.8f, 0.45f, 1));
     if (pt.orbital) { snprintf(t, sizeof t, p->orbitalCd > 0 ? "%.0f s" : "READY  [Q]", p->orbitalCd); bar("Orbital", 1 - p->orbitalCd / ORBITAL_CD, t, p->orbitalCd > 0 ? ImVec4(0.3f, 0.35f, 0.45f, 1) : ImVec4(0.55f, 0.8f, 1, 1)); }
     if (pt.airSupport) { snprintf(t, sizeof t, p->airCd > 0 ? "%.0f s" : "READY  [E]", p->airCd); bar("Air strike", 1 - p->airCd / AIR_CD, t, p->airCd > 0 ? ImVec4(0.3f, 0.35f, 0.45f, 1) : ImVec4(1, 0.75f, 0.4f, 1)); }
-    ImGui::Text("Enemies left: %d", B.liveEnemies());
+    if (B.cfg.hold) {
+        snprintf(t, sizeof t, B.contested ? "CONTESTED  %.0f / %.0f s" : "%.0f / %.0f s", B.holdTime, B.cfg.holdSeconds);
+        bar("Hold", B.holdTime / B.cfg.holdSeconds, t, B.contested ? ImVec4(0.9f, 0.3f, 0.2f, 1) : ImVec4(0.95f, 0.75f, 0.2f, 1));
+    }
+    // the faction trait, where it shows
+    const Faction& pf = faction(p->design.faction);
+    float rl = B.reconLeft(0);
+    if (rl > 0) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s: every enemy marked, %.0f s", pf.traitName, rl);
+    else if (pf.trait == Trait::Jamming) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), p->revealT > 0 ? "Jamming: firing gives you away" : "Jamming: hidden beyond %.0f m", JAM_RANGE);
+    else ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s", pf.traitName);
+    int air = 0; for (auto& g : B.gunships) if (g.alive) air++;
+    if (air) ImGui::Text("Enemies left: %d   Gunships: %d", B.liveEnemies(), air);
+    else ImGui::Text("Enemies left: %d", B.liveEnemies());
     ImGui::End();
     // weapons
     ImGui::SetNextWindowPos(ImVec2(W - 330, H - 40 - 22.0f * (float)p->weapons.size()));
@@ -608,7 +871,7 @@ static void drawHud() {
         float R = 90; ImVec2 rc(W - R - 20, R + 20);
         dl->AddCircleFilled(rc, R, IM_COL32(8, 20, 14, 170), 40); dl->AddCircle(rc, R, IM_COL32(80, 200, 120, 200), 40, 1.5f);
         dl->AddCircle(rc, R * 0.5f, IM_COL32(80, 200, 120, 70), 32);
-        float range = 320.0f;
+        float range = SENSOR_RANGE;
         auto plot = [&](float wx, float wz, ImU32 col, float sz) {
             float dx = wx - p->x, dz = wz - p->z;
             // rotate into the camera frame: up on the radar is where the camera looks
@@ -619,7 +882,10 @@ static void drawHud() {
             dl->AddCircleFilled(ImVec2(rc.x + x, rc.y + y), sz, col);
         };
         for (auto& o : B.obstacles) plot(o.x, o.z, IM_COL32(120, 120, 110, 140), 2.5f);
-        for (auto& m : B.mechs) if (m.alive && !m.player) plot(m.x, m.z, IM_COL32(255, 70, 60, 255), 4);
+        if (B.cfg.hold) plot(0, 0, IM_COL32(255, 200, 60, 90), B.cfg.holdRadius / range * R);
+        for (auto& f : B.fires) plot(f.pos.x, f.pos.z, IM_COL32(255, 120, 30, 120), 2.5f);
+        for (auto& m : B.mechs) if (m.alive && !m.player && (m.seenBy & 1)) plot(m.x, m.z, m.team == 2 ? IM_COL32(255, 170, 60, 255) : IM_COL32(255, 70, 60, 255), 4);
+        for (auto& g : B.gunships) if (g.alive) plot(g.pos.x, g.pos.z, IM_COL32(255, 230, 120, 255), 3);
         dl->AddTriangleFilled(ImVec2(rc.x, rc.y - 6), ImVec2(rc.x - 5, rc.y + 5), ImVec2(rc.x + 5, rc.y + 5), IM_COL32(120, 220, 255, 255));
     }
     // kill feed
@@ -640,26 +906,41 @@ static void drawBattleOverlays() {
         positionPanel(W * 0.5f - 150, H * 0.5f - 110, 300, 220);
         ImGui::Begin("Paused", nullptr, PANEL);
         if (bigButton("Resume", 276, 40)) G.paused = false;
-        if (bigButton("Back to the hangar", 276, 40)) { G.mode = Mode::Hangar; EnableCursor(); cursorFree = false; }
-        if (bigButton("Main menu", 276, 40)) { G.mode = Mode::Menu; EnableCursor(); cursorFree = false; }
+        if (G.inCampaign) {
+            if (bigButton("Withdraw to the operations", 276, 40)) { G.mode = Mode::CampHub; EnableCursor(); cursorFree = false; }
+        } else if (bigButton("Back to the hangar", 276, 40)) { G.mode = Mode::Hangar; EnableCursor(); cursorFree = false; }
+        if (bigButton("Main menu", 276, 40)) { if (G.inCampaign) G.leaveCampaign(); G.mode = Mode::Menu; EnableCursor(); cursorFree = false; }
         ImGui::End();
     }
     if (B.winner >= 0) {
         positionPanel(W * 0.5f - 230, H * 0.5f - 190, 460, 380);
         ImGui::Begin(B.winner == 0 ? "VICTORY" : "DEFEAT", nullptr, PANEL);
         ImGui::SetWindowFontScale(1.6f);
-        ImGui::TextColored(B.winner == 0 ? ImVec4(0.5f, 1, 0.5f, 1) : ImVec4(1, 0.4f, 0.3f, 1), B.winner == 0 ? "Enemy force destroyed" : "Your walker was lost");
+        const char* how = B.winner != 0 ? "Your walker was lost" : (B.cfg.hold && B.liveEnemies() > 0) ? "The ground is held" : "Enemy force destroyed";
+        ImGui::TextColored(B.winner == 0 ? ImVec4(0.5f, 1, 0.5f, 1) : ImVec4(1, 0.4f, 0.3f, 1), "%s", how);
         ImGui::SetWindowFontScale(1.0f);
         ImGui::Separator();
         Mech* p = B.player();
         ImGui::Text("Time        %.0f s", B.time);
-        ImGui::Text("Kills       %d of %d", p->kills, B.cfg.enemyCount);
+        int foes = 0; for (auto& m : B.mechs) if (m.team != 0) foes++;
+        ImGui::Text("Kills       %d of %d", p->kills, foes);
         ImGui::Text("Damage dealt %.0f", p->damageDealt);
         ImGui::Text("Armour left %.0f / %.0f", p->armor, p->armorMax);
         ImGui::Text("Requisition value of your walker: %.0fk", p->stats.cost);
+        if (G.inCampaign && G.lastReward >= 0) ImGui::TextColored(AMBER, "Research points earned: %d   (you have %d)", G.lastReward, G.camp.rp);
         ImGui::Spacing();
-        if (bigButton("Fight again", 200, 40)) G.startBattle();
-        ImGui::SameLine(); if (bigButton("Back to the hangar", 200, 40)) { G.mode = Mode::Hangar; EnableCursor(); cursorFree = false; }
+        if (G.inCampaign) {
+            if (bigButton(B.winner == 0 ? "Play it again" : "Try again", 200, 40)) G.startOperation(G.op);
+            ImGui::SameLine();
+            if (bigButton("To the operations", 200, 40)) {
+                auto ops = operations((FactionId)G.camp.faction);
+                if (B.winner == 0) for (int i = 0; i < (int)ops.size(); i++) if (G.camp.opState(i) == 1) { G.op = i; break; }
+                G.mode = Mode::CampHub; EnableCursor(); cursorFree = false;
+            }
+        } else {
+            if (bigButton("Fight again", 200, 40)) G.startBattle();
+            ImGui::SameLine(); if (bigButton("Back to the hangar", 200, 40)) { G.mode = Mode::Hangar; EnableCursor(); cursorFree = false; }
+        }
         ImGui::End();
     }
 }
@@ -669,6 +950,8 @@ void uiFrame() {
         case Mode::Menu: if (!forcedUpdateScreen()) drawMenu(); break;
         case Mode::Pick: drawPick(); break;
         case Mode::Codex: drawCodex(); break;
+        case Mode::CampPick: drawCampPick(); break;
+        case Mode::CampHub: drawCampHub(); break;
         case Mode::Hangar: drawHangar(); break;
         case Mode::Setup: drawSetup(); break;
         case Mode::Battle: drawHud(); drawBattleOverlays(); break;

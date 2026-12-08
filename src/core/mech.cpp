@@ -75,62 +75,117 @@ const Chassis& chassisOf(const MechDesign& d) { return chassis(d.legType, d.size
 int defaultSize(int l) { static const int m[CHASSIS_COUNT] = {0, 0, 1, 2, 3}; return m[std::clamp(l, 0, CHASSIS_COUNT - 1)]; }
 
 // ====================================================================== weapons
-// damage is per projectile; a volley is count projectiles. dps = damage*count/cooldown.
-#define ANY -1
+// damage is per projectile; a volley is count projectiles. dps = damage*count/cooldown. Placeholder numbers.
+static constexpr unsigned F_TX = FAC(FactionId::Tianxia), F_KH = FAC(FactionId::Khalif), F_PA = FAC(FactionId::Pact),
+                          F_SA = FAC(FactionId::Sankofa), F_GC = FAC(FactionId::GranColombia), F_EM = FAC(FactionId::Empire);
+static constexpr unsigned ALL = ALL_FACTIONS;
 static const std::vector<WeaponDef> WEAPONS = {
- // id, name, desc, size, kind, mass, power, heat, damage, count, cd, range, speed, spread, splash, ammo, homing, cost, excl, colour
- {"mg20","MG-20 Machine Gun","Rapid light fire. Good against light walkers and finishing wounded ones.",
-   0,FireKind::Bullet, 0.5f,0.3f,0.6f, 3.5f,1,0.10f,150,480,1.4f,0,-1,0,6,ANY,{1.0f,0.85f,0.4f}},
- {"pulse","Pulse Laser","Short-range, accurate, runs hot.",
-   0,FireKind::Beam, 0.8f,1.5f,4.0f, 10,1,0.60f,200,1400,0.3f,0,-1,0,9,ANY,{1.0f,0.25f,0.2f}},
- {"micro","Micro-Rocket Pod","Twelve small unguided rockets. Splash helps against fast targets.",
-   0,FireKind::Rocket, 1.0f,0.2f,3.0f, 4.5f,12,3.5f,230,200,5.0f,2.5f,40,0,8,ANY,{1.0f,0.7f,0.3f}},
- {"ac40","AC-40 Autocannon","The reliable middle: fast shells, reasonable range, never overheats.",
-   1,FireKind::Bullet, 2.5f,0.8f,1.8f, 14,1,0.45f,300,520,0.8f,0,-1,0,18,ANY,{1.0f,0.9f,0.5f}},
- {"mlaser","Medium Laser","Instant hit, no ammunition. Costs heat and power.",
-   1,FireKind::Beam, 1.5f,3.5f,11.0f, 26,1,1.2f,320,1500,0.2f,0,-1,0,22,ANY,{1.0f,0.2f,0.2f}},
- {"mrack","MR-8 Missile Rack","Eight guided missiles. Slow to arrive, hard to dodge.",
-   1,FireKind::Missile, 2.0f,0.4f,5.0f, 9,8,4.0f,420,170,3.0f,3.0f,18,1.6f,28,ANY,{0.9f,0.9f,0.9f}},
- {"scatter","Scatter Cannon","Eight pellets of heavy shot. Brutal inside 80 m, wasted beyond it.",
-   1,FireKind::Bullet, 2.0f,0.5f,2.5f, 6,8,0.9f,110,400,6.0f,0,-1,0,16,ANY,{1.0f,0.8f,0.4f}},
- {"hac","Heavy Autocannon","Large-calibre shells that tear armour.",
-   2,FireKind::Bullet, 5.5f,1.4f,3.5f, 42,1,0.9f,380,560,0.6f,0,-1,0,45,ANY,{1.0f,0.9f,0.4f}},
- {"hlaser","Heavy Laser","Hot, long-range and very accurate.",
-   2,FireKind::Beam, 4.0f,7.0f,22.0f, 62,1,2.1f,420,1600,0.1f,0,-1,0,60,ANY,{1.0f,0.15f,0.15f}},
- {"rail","Railgun","Enormous velocity, enormous damage, very slow to reload. Only the Tianxia Compact can build them.",
-   2,FireKind::Rail, 7.0f,6.0f,16.0f, 140,1,3.4f,700,1800,0.05f,0,-1,0,88,(int)FactionId::Tianxia,{0.5f,0.8f,1.0f}},
- {"lrm20","LRM-20 Missile Battery","Twenty long-range guided missiles. Slow, but they find their mark.",
-   2,FireKind::Missile, 5.0f,0.6f,8.0f, 8,20,6.0f,560,150,4.0f,3.0f,12,1.2f,55,ANY,{0.9f,0.9f,0.85f}},
- {"howitzer","Siege Howitzer","Lobs a heavy shell in an arc. Splash damage. Needs a fixed target.",
-   2,FireKind::Artillery, 6.0f,0.8f,6.0f, 95,1,4.0f,650,170,0.8f,9.0f,20,0,50,ANY,{1.0f,0.6f,0.2f}},
- // faction signatures
- {"dragon_rail","Type-90 Dragon Rail","Tianxia railgun with a rapid-cycling capacitor: more damage, faster reload.",
-   2,FireKind::Rail, 7.5f,6.5f,17.0f, 165,1,2.8f,750,1900,0.04f,0,-1,0,105,(int)FactionId::Tianxia,{1.0f,0.7f,0.3f}},
- {"sandstorm_battery","Sandstorm Rocket Battery","Tahaluf battery. Thirty rockets with wide splash. Deadly to anything slow.",
-   2,FireKind::Rocket, 4.5f,0.5f,6.0f, 8.0f,30,4.5f,340,210,4.5f,4.0f,14,0,40,(int)FactionId::Tahaluf,{1.0f,0.5f,0.2f}},
- {"aegis_rack","Aegis Smart Rack","Pact seeker missiles: faster, tighter turn, hard to shake.",
-   1,FireKind::Missile, 2.2f,0.5f,5.0f, 11,6,3.2f,520,260,2.0f,3.0f,16,3.2f,40,(int)FactionId::Pact,{0.7f,0.9f,1.0f}},
- {"kudu_scatter","Kudu Flak Scatter","Sankofa flak. Fifteen light fragments: fills the air in front of a charge.",
-   1,FireKind::Bullet, 2.2f,0.4f,2.0f, 4.0f,15,0.8f,120,420,8.0f,0,-1,0,14,(int)FactionId::Sankofa,{0.9f,0.8f,0.3f}},
- {"condor_ac","Cóndor Heavy Autocannon","Gran Colombian high-velocity cannon: longer range and quicker cycle than a standard heavy.",
-   2,FireKind::Bullet, 6.0f,1.5f,3.8f, 45,1,0.7f,450,640,0.5f,0,-1,0,55,(int)FactionId::GranColombia,{1.0f,0.9f,0.3f}},
+ // id, name, category, desc, size, kind, mass, power, heat, damage, count, cd, range, speed, spread, splash, ammo, homing, cost,
+ //   tier, starter, access, fire, colour
+ // ---- tier 1
+ {"mg","Heavy Machine Gun","Machine guns","Light secondary weapon. Rapid fire, short range; it can also hit aircraft.",
+   0,FireKind::Bullet, 0.5f,0.3f,0.6f, 3.5f,1,0.10f,150,480,1.4f,0,-1,0,6, 1,true,ALL,0,{1.0f,0.85f,0.4f}},
+ {"ac35","35 mm Autocannon","Autocannons","The basic autocannon: fast shells, reasonable range, never overheats.",
+   1,FireKind::Bullet, 2.5f,0.8f,1.8f, 14,1,0.45f,300,540,0.8f,0,-1,0,18, 1,true,F_TX|F_KH|F_SA|F_GC,0,{1.0f,0.9f,0.5f}},
+ {"rotary30","R-30 Rotary Cannon","Autocannons","The Brussels Pact's autocannon: a seven-barrel rotary gun that hoses a target with "
+   "light shells. Wide spread, huge rate of fire.",
+   1,FireKind::Bullet, 3.2f,1.0f,0.35f, 3.2f,1,0.08f,260,600,1.8f,0,-1,0,24, 1,true,F_PA,0,{1.0f,0.85f,0.35f}},
+ {"chain25","Type 25 Chain Gun","Autocannons","The Empire's autocannon: a light 25 mm chain gun, accurate at long range.",
+   1,FireKind::Bullet, 2.0f,0.6f,1.2f, 8,1,0.24f,340,620,0.5f,0,-1,0,18, 1,true,F_EM,0,{1.0f,0.9f,0.6f}},
+ {"rockets","Rocket Pod","Unguided rockets","Twelve unguided explosive rockets. Splash helps against fast targets.",
+   0,FireKind::Rocket, 1.0f,0.2f,3.0f, 4.5f,12,3.5f,230,200,5.0f,2.5f,40,0,8, 1,true,ALL & ~F_SA,0,{1.0f,0.7f,0.3f}},
+ {"ember","Ember Incendiary Pod","Unguided rockets","Sankofa's rockets: ten incendiaries that leave the ground burning. "
+   "Walkers in the fire take damage and heat up.",
+   0,FireKind::Rocket, 1.0f,0.2f,3.0f, 3.5f,10,3.5f,220,190,5.0f,3.0f,40,0,9, 1,true,F_SA,1.0f,{1.0f,0.45f,0.15f}},
+ {"sam","SAM Launcher","SAM","Two surface-to-air missiles that hunt aircraft. Useless against walkers.",
+   0,FireKind::Sam, 0.8f,0.2f,1.0f, 45,2,6.0f,450,220,2.0f,3.0f,10,3.5f,14, 1,true,ALL,0,{0.9f,0.95f,1.0f}},
+ {"atgm","ATGM Launcher","ATGM","A guided anti-tank missile. Slow to arrive, but it hits hard and follows its target.",
+   1,FireKind::Missile, 2.2f,0.4f,3.0f, 70,1,5.0f,520,150,1.0f,0,14,1.4f,26, 1,true,ALL & ~F_KH,0,{0.9f,0.9f,0.9f}},
+ {"saqr","Saqr ATGM","ATGM","The Falcon: T'khalif's own guided missile. Faster, harder-hitting and more agile than any other ATGM.",
+   1,FireKind::Missile, 2.2f,0.4f,3.0f, 100,1,3.8f,600,200,0.8f,0,20,2.2f,32, 1,true,F_KH,0,{0.95f,0.95f,0.8f}},
+ {"gl40","40 mm Grenade Launcher","Grenade launchers","Lobs explosive grenades in a low arc over cover. Short range, area damage.",
+   0,FireKind::Grenade, 1.2f,0.2f,1.2f, 12,1,0.7f,180,85,2.0f,4.0f,60,0,10, 1,false,ALL,0,{1.0f,0.75f,0.35f}},
+ {"ram","Hydraulic Ram","Melee","A piston-driven ram for close quarters. Enormous damage, if you can get within ten metres.",
+   1,FireKind::Melee, 3.0f,0.5f,1.0f, 75,1,1.6f,10,0,0,0,-1,0,16, 1,false,ALL,0,{0.8f,0.8f,0.8f}},
+ // ---- tier 2
+ {"mortar","120 mm Mortar","Mortars","Indirect fire: drops a shell on the target from a steep arc. Cannot hit anything closer than 60 m.",
+   1,FireKind::Artillery, 2.5f,0.3f,2.0f, 40,1,3.2f,480,110,1.2f,6.0f,30,0,24, 2,false,ALL,0,{1.0f,0.6f,0.25f}},
+ {"c60","60 mm High-Velocity Gun","Tank cannons","Gran Colombia's tank cannon: a fast-firing 60 mm gun with a very flat, fast shot.",
+   1,FireKind::Bullet, 3.5f,1.0f,2.5f, 30,1,0.85f,420,900,0.4f,0,-1,0,30, 2,false,F_GC,0,{1.0f,0.9f,0.4f}},
+ {"c105","105 mm Gun","Tank cannons","A rifled 105 mm tank gun. Quicker to reload than the bigger guns.",
+   2,FireKind::Bullet, 5.5f,1.2f,3.5f, 75,1,1.8f,480,800,0.35f,0,-1,0,45, 2,false,F_PA|F_EM,0,{1.0f,0.9f,0.4f}},
+ {"c120","120 mm Smoothbore","Tank cannons","A 120 mm smoothbore: one of the hardest-hitting guns a walker can carry.",
+   2,FireKind::Bullet, 7.0f,1.5f,4.5f, 105,1,2.4f,520,820,0.3f,0,-1,0,60, 2,false,F_PA|F_EM,0,{1.0f,0.9f,0.4f}},
+ {"c125","125 mm Gun","Tank cannons","A 125 mm smoothbore with an autoloader. Heavy shells at a steady rate.",
+   2,FireKind::Bullet, 7.2f,1.5f,4.5f, 110,1,2.6f,500,780,0.35f,0,-1,0,58, 2,false,F_TX|F_KH|F_SA,0,{1.0f,0.9f,0.4f}},
+ // ---- tier 3
+ {"howitzer","155 mm Howitzer","Artillery","Lobs a heavy shell in a high arc. Big splash. Cannot hit anything closer than 60 m.",
+   2,FireKind::Artillery, 6.0f,0.8f,6.0f, 95,1,4.0f,650,170,0.8f,9.0f,20,0,50, 3,false,ALL,0,{1.0f,0.6f,0.2f}},
+ {"laser","Medium Laser","Directed-energy lasers","Instant hit, no ammunition, burns through shields. Costs heat and power.",
+   1,FireKind::Beam, 1.5f,3.5f,11.0f, 30,1,1.2f,340,1500,0.2f,0,-1,0,28, 3,false,ALL & ~F_GC,0,{1.0f,0.2f,0.2f}},
+ {"rail_x","Experimental Railgun","Railguns","Gran Colombia's first railgun. Enormous velocity and damage, very slow to reload.",
+   2,FireKind::Rail, 7.5f,6.0f,16.0f, 150,1,3.6f,700,1800,0.05f,0,-1,0,90, 3,false,F_GC,0,{0.5f,0.8f,1.0f}},
+ {"thermite","Thermite Rocket Battery","Unguided rockets","Twenty heavy incendiaries: carpets a wide area in fire. "
+   "(Placeholder: the workbook leaves Sankofa's tier 3 open.)",
+   2,FireKind::Rocket, 4.5f,0.5f,6.0f, 6,20,5.0f,320,200,4.5f,4.0f,14,0,45, 3,false,F_SA,1.5f,{1.0f,0.4f,0.1f}},
+ // ---- tier 4
+ {"laser_h","Heavy Laser","Directed-energy lasers","Hot, long-range and very accurate.",
+   2,FireKind::Beam, 4.0f,7.0f,22.0f, 70,1,2.1f,440,1600,0.1f,0,-1,0,60, 4,false,ALL & ~F_GC,0,{1.0f,0.15f,0.15f}},
+ {"lance","Lance Advanced Laser","Directed-energy lasers","The Brussels Pact's advanced laser: longer reach, cooler running, harder hitting.",
+   2,FireKind::Beam, 4.5f,7.5f,18.0f, 90,1,1.9f,520,1800,0.06f,0,-1,0,80, 4,false,F_PA,0,{0.6f,0.8f,1.0f}},
+ {"rail_a","Advanced Railgun","Railguns","Gran Colombia's perfected railgun: more damage, longer range, a faster reload.",
+   2,FireKind::Rail, 7.5f,6.5f,15.0f, 180,1,2.8f,800,2100,0.04f,0,-1,0,110, 4,false,F_GC,0,{0.6f,0.9f,1.0f}},
+ {"rail_c","Compact Railgun","Railguns","A railgun small enough for a medium hardpoint.",
+   1,FireKind::Rail, 3.8f,3.5f,8.0f, 70,1,2.2f,560,1700,0.08f,0,-1,0,55, 4,false,F_GC,0,{0.5f,0.85f,1.0f}},
+ {"plasma","Plasma Projector","Plasma","Sankofa's endgame: a bolt of plasma that bursts, sets everything around it alight and "
+   "heats walkers through their armour.",
+   2,FireKind::Plasma, 5.5f,6.0f,20.0f, 80,1,2.4f,380,320,0.5f,5.0f,-1,0,75, 4,false,F_SA,2.5f,{0.6f,1.0f,0.4f}},
+ {"saqr_salvo","Saqr Salvo Launcher","ATGM","Four Saqr missiles at once. (Placeholder for T'khalif's missile specialization.)",
+   2,FireKind::Missile, 5.5f,0.8f,7.0f, 85,4,7.0f,650,200,2.0f,0,10,2.2f,85, 4,false,F_KH,0,{0.95f,0.95f,0.8f}},
 };
 const std::vector<WeaponDef>& weaponList() { return WEAPONS; }
 const WeaponDef* findWeapon(const std::string& id) {
     for (auto& w : WEAPONS) if (id == w.id) return &w;
+    // ids from before the design workbook, so older saved designs still load (same hardpoint size or smaller)
+    static const char* OLD[][2] = {{"mg20","mg"},{"pulse","mg"},{"micro","rockets"},{"ac40","ac35"},{"mlaser","laser"},
+        {"mrack","atgm"},{"scatter","gl40"},{"hac","c105"},{"hlaser","laser_h"},{"rail","rail_x"},{"lrm20","c120"},
+        {"dragon_rail","rail_a"},{"sandstorm_battery","thermite"},{"aegis_rack","atgm"},{"kudu_scatter","gl40"},{"condor_ac","c105"}};
+    for (auto& o : OLD) if (id == o[0]) return findWeapon(o[1]);
     return nullptr;
 }
-bool weaponAllowed(const WeaponDef& w, FactionId f) { return w.exclusive < 0 || w.exclusive == (int)f; }
+bool factionBuilds(const WeaponDef& w, FactionId f) { return (w.access >> (int)f) & 1; }
+bool Unlocks::weapon(const WeaponDef& w) const {
+    if (all) return true;
+    for (auto& id : weapons) if (id == w.id) return true;
+    return false;
+}
 float damageMul(const TechProfile& t, FireKind k) {
     switch (k) {
-        case FireKind::Beam: return t.energy;
-        case FireKind::Rocket: case FireKind::Missile: return t.missile;
+        case FireKind::Beam: case FireKind::Plasma: return t.energy;
+        case FireKind::Rocket: case FireKind::Missile: case FireKind::Sam: return t.missile;
         default: return t.cannon;
     }
 }
 // Lasers burn through shields but lose punch on armour; kinetic rounds the other way round.
-float vsShield(FireKind k) { return k == FireKind::Beam ? 1.3f : (k == FireKind::Bullet || k == FireKind::Rail) ? 0.8f : 1.0f; }
+float vsShield(FireKind k) {
+    switch (k) {
+        case FireKind::Beam: return 1.3f;
+        case FireKind::Plasma: return 1.2f;
+        case FireKind::Bullet: case FireKind::Rail: case FireKind::Melee: return 0.8f;
+        default: return 1.0f;
+    }
+}
 float vsArmor(FireKind k) { return k == FireKind::Beam ? 0.85f : 1.0f; }
+bool isGuided(FireKind k) { return k == FireKind::Missile || k == FireKind::Sam; }
+bool isLobbed(FireKind k) { return k == FireKind::Artillery || k == FireKind::Grenade; }
+const char* kindName(FireKind k) {
+    static const char* N[] = {"Gun", "Laser", "Rail", "Rockets", "Guided missile", "Indirect", "Grenades", "Melee", "Plasma", "Anti-air"};
+    return N[(int)k];
+}
+const char* shieldName(int t) {
+    static const char* N[4] = {"None", "Standard shield generator", "Heavy shield generator", "Bulwark shield array"};
+    return N[std::clamp(t, 0, 3)];
+}
 
 // ====================================================================== stats
 static const float ARMOR_MASS[4] = {0.55f, 1.0f, 1.6f, 2.3f};
@@ -154,8 +209,8 @@ MechStats computeStats(const MechDesign& d) {
     const Chassis& c = chassisOf(d);
     const TechProfile& t = faction(d.faction).tech;
     MechStats s;
-    int at = std::clamp(d.armorTier, 0, 3), rt = std::clamp(d.reactorTier, 0, 2), st = std::clamp(d.shieldTier, 0, 2);
-    static const float SH_PTS[3] = {0, 0.45f, 0.80f}, SH_MASS[3] = {0, 0.03f, 0.07f}, SH_PWR[3] = {0, 0.15f, 0.35f};
+    int at = std::clamp(d.armorTier, 0, 3), rt = std::clamp(d.reactorTier, 0, 2), st = std::clamp(d.shieldTier, 0, 3);
+    static const float SH_PTS[4] = {0, 0.45f, 0.80f, 1.10f}, SH_MASS[4] = {0, 0.03f, 0.07f, 0.08f}, SH_PWR[4] = {0, 0.15f, 0.35f, 0.40f};
     float wMass = 0, wPower = 0, wCost = 0, dps = 0, alpha = 0, rangeW = 0, rangeSum = 0, maxR = 0, heat = 0;
     for (auto& m : d.mounts) {
         const WeaponDef* w = findWeapon(m.weapon);
@@ -176,8 +231,8 @@ MechStats computeStats(const MechDesign& d) {
     s.armor = c.armor * ARMOR_PTS[at] * t.armor;
     s.structure = c.structure;
     s.shield = c.armor * SH_PTS[st] * t.shield;
-    s.shieldRegen = s.shield * 0.08f;
-    s.shieldDelay = st == 2 ? 3.5f : 3.0f;
+    s.shieldRegen = s.shield * (st == 3 ? 0.12f : 0.08f);
+    s.shieldDelay = st >= 2 ? 3.5f : 3.0f;   // the Bulwark array (3) also recharges faster (below)
     s.shieldPower = c.power * SH_PWR[st];
     // Heavier than the legs are rated for: slower and clumsier, never blocked.
     float load = s.loadRatio;
@@ -209,7 +264,23 @@ void applyLivery(MechDesign& d, FactionId f) {
 }
 
 // ====================================================================== auto designs (for the opposition)
-MechDesign autoDesign(FactionId f, ChassisId cid, SizeId size, Rng& rng, int quality) {
+// Each faction's taste: how much it likes each kind of weapon, on top of preferring newer (higher tier) gear.
+static float taste(Trait t, const WeaponDef& w) {
+    float k = 1;
+    switch (t) {
+        case Trait::Missiles: if (w.kind == FireKind::Missile) k = 3.0f; break;
+        case Trait::Thermal: if (w.fire > 0) k = 3.0f; break;
+        case Trait::Kinetic: if (w.kind == FireKind::Bullet || w.kind == FireKind::Rail) k = 2.0f; break;
+        case Trait::Recon: if (w.kind == FireKind::Bullet || w.kind == FireKind::Beam) k = 1.5f; break;
+        case Trait::Jamming: if (w.kind == FireKind::Bullet || w.kind == FireKind::Missile) k = 1.5f; break;
+        case Trait::Shields: if (w.kind == FireKind::Bullet || w.kind == FireKind::Beam) k = 1.5f; break;
+    }
+    if (w.kind == FireKind::Sam) k *= 0.25f;     // only worth a slot when there are aircraft about
+    if (w.kind == FireKind::Melee) k *= 0.3f;
+    return k * (1.0f + 0.6f * (w.tier - 1));
+}
+
+MechDesign autoDesign(FactionId f, ChassisId cid, SizeId size, Rng& rng, int quality, const Unlocks& u) {
     MechDesign d;
     d.faction = (int)f; d.legType = (int)cid; d.size = (int)size;
     const Chassis& c = chassisOf(d);
@@ -219,7 +290,8 @@ MechDesign autoDesign(FactionId f, ChassisId cid, SizeId size, Rng& rng, int qua
         {"Desert Viper","Falcon","Dune Scorpion","Sandspear","Mirage","Simoom"},
         {"Ironside","Longbow","Paladin","Sentinel","Lancer","Trident"},
         {"Impala","Buffalo","Termite","Honey Badger","Mamba","Rhino"},
-        {"Condor","Puma","Guanaco","Aconcagua","Libertador","Jaguar"} };
+        {"Condor","Puma","Guanaco","Aconcagua","Libertador","Jaguar"},
+        {"Typhoon","Crane","Kestrel","Breakwater","Tsunami","Banyan"} };
     d.name = std::string(names[(int)f][rng.irange(0, 5)]) + " " + std::to_string(rng.irange(10, 99));
     d.number = std::to_string(rng.irange(10, 99));
     d.hullStyle = rng.irange(0, 3); d.cockpit = rng.irange(0, 3); d.legStyle = rng.irange(0, 2);
@@ -228,29 +300,27 @@ MechDesign autoDesign(FactionId f, ChassisId cid, SizeId size, Rng& rng, int qua
     d.details = (int)(rng.next() & 1023);
     d.armorTier = std::clamp(1 + (quality >= 2 ? 1 : 0) - (rng.chance(0.25f) ? 1 : 0), 0, 3);
     d.reactorTier = 1; d.heatSinks = 2 + quality;
-    // taste per faction: weapon ids in order of preference per size
-    static const std::vector<std::string> pref[FACTION_COUNT][3] = {
-        { {"pulse","mg20","micro"},        {"ac40","mrack","mlaser"},          {"dragon_rail","rail","hac"} },
-        { {"micro","mg20","micro"},        {"mrack","scatter","mrack"},        {"sandstorm_battery","lrm20","howitzer"} },
-        { {"micro","pulse","mg20"},        {"aegis_rack","mrack","ac40"},      {"lrm20","hac","hlaser"} },
-        { {"micro","mg20","micro"},        {"kudu_scatter","mrack","mrack"},   {"lrm20","hac","howitzer"} },
-        { {"pulse","mg20","pulse"},        {"mlaser","ac40","mlaser"},         {"condor_ac","hlaser","hac"} } };
+    // the best shield generator this faction has (in the sandbox: a standard one now and then)
+    int sh = 0;
+    for (int t = 3; t >= 1; t--) if (u.shieldOk(t) && (t < 3 || f == FactionId::Empire)) { sh = t; break; }
+    if (u.all) sh = rng.chance(0.5f) ? 1 : 0;
+    d.shieldTier = sh;
+    Trait tr = faction(f).trait;
     for (int i = 0; i < (int)c.hardpoints.size(); i++) {
-        int sz = c.hardpoints[i].size;
-        // sometimes drop a size to vary the build
-        int pick = sz;
-        if (sz > 0 && rng.chance(0.3f)) pick = sz - 1;
-        const auto& list = pref[(int)f][pick];
-        for (int tries = 0; tries < 6; tries++) {
-            const std::string& id = list[(size_t)(rng.irange(0, 2) % 3)];
-            const WeaponDef* w = findWeapon(id);
-            if (w && weaponAllowed(*w, f)) { setMount(d, i, id); break; }
+        int hs = c.hardpoints[i].size;
+        // weapons this faction may fit here, weighted by taste; a full-size weapon counts double
+        std::vector<const WeaponDef*> opts; std::vector<float> wts; float total = 0;
+        for (auto& w : WEAPONS) {
+            if (w.size > hs || !factionBuilds(w, f) || !u.weapon(w)) continue;
+            float k = taste(tr, w) * (w.size == hs ? 2.0f : 0.6f);
+            opts.push_back(&w); wts.push_back(k); total += k;
         }
-        if (!mountWeapon(d, i)) setMount(d, i, list[0]);
-        for (auto& m : d.mounts) if (m.hardpoint == i) {
-            const WeaponDef* w = findWeapon(m.weapon);
-            m.group = (w && (w->kind == FireKind::Missile || w->kind == FireKind::Artillery || w->kind == FireKind::Rocket)) ? 2 : 1;
-        }
+        if (opts.empty()) continue;
+        float r = rng.uni() * total; size_t pick = 0;
+        for (; pick + 1 < opts.size() && r > wts[pick]; pick++) r -= wts[pick];
+        setMount(d, i, opts[pick]->id);
+        for (auto& m : d.mounts) if (m.hardpoint == i)
+            m.group = (isGuided(opts[pick]->kind) || isLobbed(opts[pick]->kind) || opts[pick]->kind == FireKind::Rocket) ? 2 : 1;
     }
     // never leave an enemy badly overweight: strip the heaviest weapon until it fits
     for (int guard = 0; guard < 12; guard++) {
@@ -262,6 +332,15 @@ MechDesign autoDesign(FactionId f, ChassisId cid, SizeId size, Rng& rng, int qua
         setMount(d, worst, "");
     }
     return d;
+}
+
+std::vector<std::string> lockedParts(const MechDesign& d, const Unlocks& u) {
+    std::vector<std::string> out;
+    if (u.all) return out;
+    if (!u.legOk(d.legType)) out.push_back(std::string(legType(d.legType).name) + " frame");
+    if (!u.shieldOk(d.shieldTier)) out.push_back(shieldName(d.shieldTier));
+    for (auto& m : d.mounts) { const WeaponDef* w = findWeapon(m.weapon); if (w && !u.weapon(*w)) out.push_back(w->name); }
+    return out;
 }
 
 // ====================================================================== saving
@@ -292,7 +371,7 @@ bool designFromJson(const std::string& text, MechDesign& out) {
     d.size = std::clamp(j.value("size", defaultSize(d.legType)), 0, SIZE_COUNT - 1);
     d.armorTier = std::clamp(j.value("armorTier", 1), 0, 3);
     d.reactorTier = std::clamp(j.value("reactorTier", 1), 0, 2);
-    d.shieldTier = std::clamp(j.value("shieldTier", 1), 0, 2);
+    d.shieldTier = std::clamp(j.value("shieldTier", 0), 0, 3);
     d.heatSinks = std::clamp(j.value("heatSinks", 2), 0, 8);
     d.hullStyle = j.value("hullStyle", 0); d.cockpit = j.value("cockpit", 0); d.legStyle = j.value("legStyle", 0);
     d.pattern = j.value("pattern", 0); d.emblem = j.value("emblem", 1); d.plating = j.value("plating", 1);
@@ -306,8 +385,11 @@ bool designFromJson(const std::string& text, MechDesign& out) {
         for (auto& m : j["mounts"]) {
             Mount mm; mm.hardpoint = m.value("hardpoint", 0); mm.weapon = m.value("weapon", std::string());
             mm.group = m.value("group", 1);
-            if (mm.hardpoint >= 0 && mm.hardpoint < (int)chassisOf(d).hardpoints.size() && findWeapon(mm.weapon))
-                d.mounts.push_back(mm);
+            const WeaponDef* w = findWeapon(mm.weapon);
+            if (mm.hardpoint >= 0 && mm.hardpoint < (int)chassisOf(d).hardpoints.size() && w) {
+                mm.weapon = w->id;   // (older ids become today's)
+                if (w->size <= chassisOf(d).hardpoints[mm.hardpoint].size) d.mounts.push_back(mm);
+            }
         }
     out = d;
     return true;

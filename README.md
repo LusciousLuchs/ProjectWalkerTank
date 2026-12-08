@@ -1,7 +1,7 @@
 # Project Walker
 
 A mech prototype on the same stack as PolyGun (C++17, raylib, Dear ImGui, CMake, the same core / app / ui layering).
-Pick one of five world powers, design a walker in the workshop, then take it into a skirmish against another faction.
+Pick one of six world powers, design a walker in the workshop, and fight: a campaign with research and operations, or a sandbox with everything unlocked.
 
 ## Play
 
@@ -22,43 +22,61 @@ Pick one of five world powers, design a walker in the workshop, then take it int
 | Mouse | aim; the torso turns toward the crosshair at its own turn rate |
 | Left click / Space | fire weapon group 1 |
 | Right click | fire weapon group 2 |
-| Q | orbital strike on the crosshair (Brussels Pact only) |
-| E | bomber run over the crosshair (Brussels Pact only) |
 | Esc | pause |
 
 In the workshop, drag with the left mouse button to orbit the mech and use the wheel to zoom.
 
 ## What is in the prototype
 
-- **Five factions**, each with its own technology profile, livery, signature weapon and lore (see the Codex in-game):
-  - **The Tianxia Compact** ("all under heaven"): the Asian states under the Chinese banner, with North Korea, Mongolia, Russia and Iran.
-    Strong shields, weak armour, strong missiles, the strongest cannons, and the only railguns in the world.
-  - **The Brussels Pact** (what is left of NATO, run from its old headquarters in Brussels): strong shields,
-    weak armour, strong missiles, middle-of-the-road cannons, plus **orbital strikes** and **air support**.
-  - **The Confederación de Gran Colombia**: South America conquered under Argentina and Chile, named after Bolívar's Gran Colombia. Strongest cannons and
-    energy weapons, weak armour and shields. The glass cannon.
-  - **The Sankofa League** (Africa) and **Tahaluf Alhilal**: strong armour, weak shields, weak energy weapons, the strongest
-    missiles and rockets. They are cheaper, so with equal budgets they field more walkers; the Sankofa League is the lowest tech
-    of the five and by far the cheapest (5 walkers where most field 3). Each has one quirk of its own:
-    Sankofa field crews slowly repair armour mid-fight; Tahaluf reactors explode when a walker dies and their walkers run cool.
-- **Walker frames: legs and size are separate choices**, in any combination (a super-heavy biped, a light octopod):
+The design follows the owner's workbook (`Project_Walker_Complete_Design.xlsx`, Dec 2026). Numbers, operation briefs
+and the research costs are placeholders: the workbook leaves them open.
+
+- **Two modes:**
+  - **Campaign:** pick one of six factions. You start with a biped and the basic tier-1 kit. Win operations on your
+    faction's four fronts (twelve operations) to earn research points, and research new walker classes, weapons and
+    shield generators across four tiers. The enemy's technology keeps pace with yours. Saves go in
+    Documents/OAB Foundry/Project Walker/Campaigns (one per faction).
+  - **Sandbox:** every frame and every weapon, any mix, any faction. Choose the enemy, a second enemy for a three-way
+    battle, gunships and the hold objective.
+- **Six factions, all hostile to one another** (see the Codex in-game). Each has its own equipment and a battle trait:
+  - **The Tianxia Compact** (China, North Korea, Mongolia, Russia): electronic warfare. They only show on enemy sensors
+    within 160 m or just after they fire, and missiles aimed at them steer badly. 125 mm cannons.
+  - **T'khalif al Hilal** (the Middle East, the Order of the Crescent): missiles. Only they build the Saqr (Falcon)
+    ATGM, and later the Saqr salvo launcher.
+  - **The Brussels Pact** (US, Britain, France, Germany, Poland): information. Every enemy is on the map for the first
+    30 seconds. The R-30 rotary cannon from the start, 105/120 mm cannons, the Lance advanced laser.
+  - **The Sankofa League** (Africa): fire and heat. Incendiary rockets that set the ground alight, thermite batteries,
+    and late on a plasma projector. Walkers standing in fire burn and heat up.
+  - **The Confederación de Gran Colombia** (South America): kinetic weapons. No lasers or plasma; the 60 mm gun at
+    tier 2 and the only railguns (experimental at tier 3, advanced at tier 4).
+  - **The Grand Empire of the Rising Sun** (Japan, South Korea, Oceania): shields a tier before everyone else and the
+    Bulwark shield array. The Type 25 chain gun at tier 1, 105/120 mm cannons.
+- **Walker classes:** biped, tripod, quadruped, hexapod and octopod, researched in that order by every faction. Leg
+  count and size (light, medium, heavy, super-heavy) are separate choices in any combination.
   - **Legs** (2, 3, 4, 6 or 8): fewer legs are faster and more agile; more legs carry more weight, hold the guns
     steadier (tighter spread) and add hardpoints on a longer back (6 legs +1, 8 legs +2), but are slower and turn worse.
   - **Size** (light, medium, heavy, super-heavy): sets tonnage, armour, structure, reactor, cooling and the hardpoints.
-- **The workshop**: chassis; a weapon on each hardpoint (small / medium / large slots; a bigger slot takes a smaller gun)
-  in two fire groups; armour tier, reactor, shield generator, heat sinks; hull shape, cockpit, leg style, armour plating,
-  ten detail parts, three paint colours, five patterns, emblems and a hull number. Live stats: load, speed, shields,
-  armour, structure, firepower, range, power and heat, with warnings. Designs save as JSON in Documents/OAB Foundry/Project Walker/Designs.
-- **17 weapons**: machine guns, autocannons, scatter cannons, lasers, railguns, rockets, guided missiles, a howitzer,
-  plus each faction's signature weapon.
+- **Equipment by tier:** tier 1 for everyone: machine guns, autocannons, unguided rockets, ATGMs, a SAM launcher
+  (shoots down aircraft), grenade launchers and a melee ram. Tier 2: tank cannons and mortars. Tier 3: lasers
+  (everyone but Gran Colombia), railguns (Gran Colombia only), artillery. Tier 4: the factions' advanced weapons.
+- **The workshop**: a weapon on each hardpoint (small / medium / large slots; a bigger slot takes a smaller gun) in two
+  fire groups; armour tier, reactor, shield generator, heat sinks; hull shape, cockpit, leg style, armour plating, ten
+  detail parts, three paint colours, five patterns, emblems and a hull number. Live stats with warnings. In the
+  campaign it only offers what you have researched. Designs save as JSON in Documents/OAB Foundry/Project Walker/Designs.
+- **Battles:** destroy the enemy; hold the ground (90 seconds in the zone in the middle with no enemy in it); or a
+  three-way battle where two enemies fight you and each other. Enemy gunships (NPC aircraft) circle and strafe; SAMs
+  and guns bring them down. Sensors: you only see enemies within 320 m (the radar and the markers).
 - **Combat**: shields soak damage first and recharge out of fire (lasers strip them fast, bullets and railguns glance off);
-  directional armour (hits from behind hurt more); structure damage knocks out weapons and slows the mech; heat and
-  overheating; reactor power limits fire rate; AI walkers keep their preferred range, strafe, use cover and lead their shots.
+  directional armour (hits from behind hurt more); structure damage knocks out weapons and slows the walker; heat and
+  overheating; reactor power limits fire rate; AI walkers keep their preferred range, strafe, use cover, lead their
+  shots, and hunt for enemies they can't see.
 - **Procedural low-poly look**: every mech is built from its design. Legs walk with a real stepping gait and two-bone IK,
   so 2, 3, 4, 6 and 8 legs all move properly.
 
 Balance is tunable in one place: the faction tables in `src/core/factions.cpp` and the chassis and weapon tables in
-`src/core/mech.cpp`. `walker_balance` plays 40 one-on-one fights for every pair of factions and prints the win rates.
+`src/core/mech.cpp`; research and operations in `src/core/campaign.cpp`. `walker_balance` plays 40 one-on-one fights for
+every pair of factions and prints the win rates (full faction kit); `walker_balance 1` (to 4) uses only what each faction
+has researched by that tier.
 
 ## Building
 
@@ -83,16 +101,17 @@ Installed copies find it through `src/app/updater.cpp` and update themselves.
 
 ```
 src/core/   the game with no graphics. The tests use this layer alone.
-  factions.*  the five powers: technology multipliers, traits, lore, liveries
-  mech.*      frames (leg layouts x sizes), weapons, designs, stats, auto-generated enemy designs, JSON
-  sim.*       the battle: movement, shields and armour, projectiles, AI, orbital and air strikes
+  factions.*  the six powers: traits, theatres, lore, liveries (technology multipliers all neutral for now)
+  mech.*      frames (leg layouts x sizes), weapons (tiers, who builds them), designs, stats, enemy designs, JSON
+  campaign.*  research tree, operations, the player's campaign and its save file
+  sim.*       the battle: movement, sensors, shields and armour, projectiles, fires, gunships, objectives, AI
 src/app/    raylib
   draw3d.*    flat-shaded low-poly primitives with a transform stack
   mechgfx.*   building a mech from its design; the walking gait and leg IK
   game.*      screens, cameras, effects, the battle view
   updater.*   the self-updater (from PolyGun): GitHub releases, WinHTTP + zip on Windows, curl + tar on Linux
   paths.*     the player's folder in Documents
-src/ui/     Dear ImGui: menu, faction pick, codex, workshop, deployment, battle HUD
+src/ui/     Dear ImGui: menu, campaign (sides, operations, research), sandbox pick, codex, workshop, deployment, battle HUD
 src/main.cpp
 tests/      core tests and the balance sweep
 ```
