@@ -18,7 +18,7 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = WALKER_MAT
 	mech.material_override = mat
-	mech.design_json = WalkerRules.starter_design(int(shot.arg("--faction", "0")))
+	mech.design_json = Game.design_json
 	add_child(mech)
 	_build_bay()
 	cam = Camera3D.new()
