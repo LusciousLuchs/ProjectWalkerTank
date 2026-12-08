@@ -8,11 +8,14 @@ var shot: Node
 var sens := 0.0022
 
 func _ready() -> void:
-	shot = preload("res://scripts/shot.gd").new()
-	add_child(shot)
+	shot = Shot
 	battle = WalkerBattle.new()
 	add_child(battle)
 	var cfg: Dictionary = Game.battle_config
+	if cfg.is_empty() and Game.has_arg("--op"):   # (a campaign operation from the command line)
+		Game.start_campaign(int(Game.arg("--faction", "0")), true, false)
+		Game.start_operation(int(Game.arg("--op", "0")))
+		return
 	if cfg.is_empty():
 		Game.command_line_battle()   # (started straight from the command line: the workshop's design)
 		return

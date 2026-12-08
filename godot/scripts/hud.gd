@@ -187,12 +187,15 @@ func show_pause(p: bool) -> void:
 	_button(bv[1], "Settings", func():
 		var sp := preload("res://scripts/settings_panel.gd").new()
 		add_child(sp))
-	_button(bv[1], "Back to the workshop", func(): Game.go("workshop"))
-	_button(bv[1], "Main menu", func(): Game.go("menu"))
+	if Game.campaign: _button(bv[1], "Withdraw to the operations", func(): Game.go("hub"))
+	else: _button(bv[1], "Back to the workshop", func(): Game.go("workshop"))
+	_button(bv[1], "Main menu", func(): Game.leave_campaign() if Game.campaign else Game.go("menu"))
 
 func _show_result() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var won := int(H.winner) == 0
+	if won: Game.battle_won()
+	var in_campaign := Game.campaign != null and Game.battle_config.has("campaign_op")
 	var bv := _box("VICTORY" if won else "DEFEAT", 420)
 	result_box = bv[0]
 	var v: VBoxContainer = bv[1]
@@ -206,6 +209,8 @@ func _show_result() -> void:
 	if H.has_units: lines.append("Support units destroyed  %d" % H.unit_kills)
 	lines.append("Armour left  %d / %d" % [H.armor, H.armor_max])
 	lines.append("Requisition value of your walker  %dk" % H.cost)
+	if in_campaign and Game.last_reward >= 0:
+		lines.append("Research points earned: %d   (you have %d)" % [Game.last_reward, Game.campaign.rp()])
 	for l in lines:
 		var lab := Label.new()
 		lab.text = l
@@ -213,7 +218,20 @@ func _show_result() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
-	var again := _button(row, "Fight again", func(): Game.start_battle(Game.battle_config))
-	again.custom_minimum_size.x = 200
-	var back := _button(row, "Back to the workshop", func(): Game.go("workshop"))
-	back.custom_minimum_size.x = 200
+	if in_campaign:
+		var again := _button(row, "Play it again" if won else "Try again", func(): Game.start_operation(Game.op))
+		again.custom_minimum_size.x = 200
+		var back := _button(row, "To the operations", func():
+			if won:
+				var ops := Game.campaign.operations()
+				for i in ops.size():
+					if int(ops[i].state) == 1:
+						Game.op = i
+						break
+			Game.go("hub"))
+		back.custom_minimum_size.x = 200
+	else:
+		var again := _button(row, "Fight again", func(): Game.start_battle(Game.battle_config))
+		again.custom_minimum_size.x = 200
+		var back := _button(row, "Back to the workshop", func(): Game.go("workshop"))
+		back.custom_minimum_size.x = 200

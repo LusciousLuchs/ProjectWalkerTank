@@ -8,8 +8,7 @@ var ui: Control
 var shot: Node
 
 func _ready() -> void:
-	shot = preload("res://scripts/shot.gd").new()
-	add_child(shot)
+	shot = Shot
 	bay = Bay.new()
 	add_child(bay)
 	bay.setup(Game.design.to_json())

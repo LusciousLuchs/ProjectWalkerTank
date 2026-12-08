@@ -5,11 +5,13 @@ var st := {}
 var name_ := ""
 var frame_ := ""
 var faction_ := {}
+var locked := []
 
 func show_design(d: WalkerDesign) -> void:
 	st = d.stats()
 	name_ = d.get_field("name")
 	faction_ = WalkerRules.factions()[int(d.get_field("faction"))]
+	locked = Game.campaign.locked_parts(d.to_json()) if Game.campaign else []
 	queue_redraw()
 
 func _draw() -> void:
@@ -35,6 +37,8 @@ func _draw() -> void:
 	draw_string(f, Vector2(0, y + 15), "Requisition cost  %dk" % st.cost, HORIZONTAL_ALIGNMENT_LEFT, w, 15, UI.TEXT); y += 26
 	for warn in st.warnings:
 		y = _wrapped("! " + warn, y, w, Color(0.95, 0.45, 0.35))
+	if not locked.is_empty():
+		y = _wrapped("! Not researched: " + ", ".join(locked), y, w, Color(0.95, 0.45, 0.35))
 	y += 8
 	draw_line(Vector2(0, y), Vector2(w, y), UI.cyan(0.3)); y += 10
 	draw_string(UI.bold_font(), Vector2(0, y + 16), faction_.name, HORIZONTAL_ALIGNMENT_LEFT, w, 16, UI.AMBER); y += 24
@@ -42,7 +46,6 @@ func _draw() -> void:
 
 func _wrapped(t: String, y: float, w: float, col: Color) -> float:
 	var f := UI.text_font()
-	var lines := TextServerManager.get_primary_interface()
 	var para := TextParagraph.new()
 	para.add_string(t, f, 15)
 	para.width = w

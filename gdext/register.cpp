@@ -7,6 +7,7 @@
 #include "walker_rules.hpp"
 #include "walker_battle.hpp"
 #include "walker_design.hpp"
+#include "walker_campaign.hpp"
 
 using namespace godot;
 
@@ -16,6 +17,7 @@ static void initialize(ModuleInitializationLevel level) {
     GDREGISTER_CLASS(walker::WalkerRules);
     GDREGISTER_CLASS(walker::WalkerBattle);
     GDREGISTER_CLASS(walker::WalkerDesign);
+    GDREGISTER_CLASS(walker::WalkerCampaign);
 }
 static void uninitialize(ModuleInitializationLevel) {}
 

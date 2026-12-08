@@ -10,6 +10,7 @@
 #include "convert.hpp"
 #include "unitgfx.hpp"
 #include "factions.hpp"
+#include "campaign.hpp"
 
 using namespace godot;
 
@@ -85,6 +86,12 @@ void WalkerBattle::start(const Dictionary& d) {
     c.seed = (int)d.get("seed", 1);
     c.enemyLegs = (int)d.get("enemy_legs", -1); c.enemySize = (int)d.get("enemy_size", -1);
     c.budget = (bool)d.get("budget", true);
+    if (d.has("enemy_tier")) {   // a campaign operation: the enemy's technology keeps pace with the player's
+        int t = (int)d["enemy_tier"];
+        c.enemyUnlocks = unlocksUpTo((FactionId)c.enemyFaction, t);
+        if (c.enemyFaction2 >= 0) c.enemyUnlocks2 = unlocksUpTo((FactionId)c.enemyFaction2, t);
+    }
+    c.holdSeconds = (float)d.get("hold_seconds", c.holdSeconds); c.holdRadius = (float)d.get("hold_radius", c.holdRadius);
     battle = Battle();
     battle.init(c);
     battle.autopilot = (bool)d.get("autopilot", false);

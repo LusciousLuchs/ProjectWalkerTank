@@ -24,8 +24,7 @@ var deploy_box: Control
 var message := ""
 
 func _ready() -> void:
-	shot = preload("res://scripts/shot.gd").new()
-	add_child(shot)
+	shot = Shot
 	design = Game.design
 	bay = Bay.new()
 	add_child(bay)
@@ -54,10 +53,25 @@ func _build_ui() -> void:
 	top.add_theme_constant_override("separation", 10)
 	top.position = Vector2(12, 8)
 	ui.add_child(top)
+	var camp := Game.campaign
 	var back := Button.new()
-	back.text = "< Menu"
-	back.pressed.connect(func(): Game.go("menu"))
+	back.text = "< Operations" if camp else "< Menu"
+	back.pressed.connect(func():
+		if camp:
+			Game.save_campaign()
+			Game.go("hub")
+		else: Game.go("menu"))
 	top.add_child(back)
+	if camp:
+		var cf: Dictionary = WalkerRules.factions()[camp.faction()]
+		var cn := Label.new()
+		cn.text = cf.name
+		cn.add_theme_color_override("font_color", cf.accent.lightened(0.2))
+		top.add_child(cn)
+		var rp := Label.new()
+		rp.text = "  research points %d" % camp.rp()
+		rp.add_theme_color_override("font_color", UI.DIM)
+		top.add_child(rp)
 	var fight := Label.new()
 	fight.text = "Fight as"
 	fight.add_theme_color_override("font_color", UI.DIM)
@@ -76,6 +90,8 @@ func _build_ui() -> void:
 		design.apply_livery(k)
 		changed())
 	top.add_child(fac)
+	fight.visible = camp == null
+	fac.visible = camp == null
 	var walk := CheckBox.new()
 	walk.text = "Walk"
 	walk.button_pressed = mech.walking
@@ -87,13 +103,17 @@ func _build_ui() -> void:
 	rot.toggled.connect(func(on): bay.rotate = on)
 	top.add_child(rot)
 	var dep := Button.new()
-	dep.text = "DEPLOY  >"
+	dep.text = "TO THE OPERATIONS  >" if camp else "DEPLOY  >"
 	dep.custom_minimum_size = Vector2(230, 34)
 	dep.add_theme_stylebox_override("normal", UI.style_box(Color(0.55, 0.2, 0.12), Color(1, 0.55, 0.35, 0.8)))
 	dep.add_theme_stylebox_override("hover", UI.style_box(Color(0.7, 0.28, 0.16), Color(1, 0.7, 0.5)))
 	dep.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	dep.position = Vector2(-250, 8)
-	dep.pressed.connect(_open_deploy)
+	dep.pressed.connect(func():
+		if camp:
+			Game.save_campaign()
+			Game.go("hub")
+		else: _open_deploy())
 	ui.add_child(dep)
 	dep.set_anchor(SIDE_LEFT, 1.0)
 	dep.offset_left = -250
@@ -216,8 +236,9 @@ func _tab_chassis() -> void:
 	var legs := WalkerRules.legs()
 	for i in legs.size():
 		var L: Dictionary = legs[i]
-		_row(v, i == leg, "%d  %s" % [L.legs, L.name], "speed %.2f  load %.2f  aim %.2f" % [L.speed, L.load, L.stability],
-			func(): design.set_frame(i, sz); _frame_changed())
+		var ok := Game.campaign == null or Game.campaign.leg_ok(i)
+		_row(v, i == leg, "%d  %s" % [L.legs, L.name], ("speed %.2f  load %.2f  aim %.2f" % [L.speed, L.load, L.stability]) if ok else "research it first",
+			func(): design.set_frame(i, sz); _frame_changed(), ok)
 	_note(v, legs[leg].desc)
 	_title(v, "Size")
 	var sizes := WalkerRules.sizes(leg)
@@ -268,6 +289,7 @@ func _tab_arms() -> void:
 		var k := 1
 		for w in weapons:
 			if int(w.size) > int(h.size): continue
+			if Game.campaign and not Game.campaign.weapon_ok(w.id) and w.id != h.weapon: continue
 			o.add_item("[%s] %s" % [SIZE_TAG[w.size], w.name])
 			o.set_item_metadata(k, w.id)
 			o.set_item_tooltip(k, "%s, tier %d\n%s\nDamage %d%s   Cycle %.1fs   Range %dm\nHeat %d   %.1f t" % [w.category, w.tier, w.desc, w.damage, (" x%d" % w.count) if int(w.count) > 1 else "", w.cooldown, w.range, w.heat, w.mass])
@@ -282,7 +304,9 @@ func _tab_arms() -> void:
 			g.item_selected.connect(func(it): design.set_group(i, it + 1); changed())
 			row.add_child(g)
 		v.add_child(row)
-		if h.weapon != "": _note(v, h.desc)
+		if h.weapon != "" and Game.campaign and not Game.campaign.weapon_ok(h.weapon):
+			_note(v, "Not researched: swap it before you deploy.", Color(0.95, 0.45, 0.35))
+		elif h.weapon != "": _note(v, h.desc)
 	v.add_child(HSeparator.new())
 	var strip := Button.new()
 	strip.text = "Strip all weapons"
@@ -315,7 +339,12 @@ func _tab_systems() -> void:
 	_title(v, "Reactor")
 	_radio(v, REACTOR_NAMES, design.get_field("reactor_tier"), func(i): design.set_field("reactor_tier", i); changed())
 	_title(v, "Shield generator")
-	_radio(v, WalkerRules.shields(), design.get_field("shield_tier"), func(i): design.set_field("shield_tier", i); changed())
+	var shields := WalkerRules.shields()
+	var allowed := []
+	for i in shields.size():
+		if Game.campaign == null or Game.campaign.shield_ok(i): allowed.append(shields[i])
+	_radio(v, allowed, design.get_field("shield_tier"), func(i): design.set_field("shield_tier", i); changed())
+	if allowed.size() < 2: _note(v, "(shield generators are researched in the campaign)")
 	_note(v, "Shields soak damage before armour and recharge after 3 seconds out of fire. Lasers strip them fast; bullets and railguns glance off. They draw reactor power.")
 	_title(v, "Heat sinks")
 	var h := HBoxContainer.new()
