@@ -12,7 +12,7 @@
 //                      experimental railgun at tier 3, advanced railguns at tier 4.
 //   Sankofa League     Africa (the Akan concept of Sankofa). Fire and heat area control: incendiary rockets replace the
 //                      standard ones; 125 mm cannons; plasma late.
-//   Tahaluf Alhilal  The Middle East, the Order of the Crescent. Missiles: the exclusive Saqr (Falcon) ATGM; 125 mm.
+//   Tahaluf Alhilal  The Middle East, the Alliance of the Crescent. Missiles: the exclusive Saqr (Falcon) ATGM; 125 mm.
 //   Grand Empire of    Japan, South Korea, Oceania. Rechargeable energy shields earlier than anyone. A 25 mm chain gun
 //   the Rising Sun     at tier 1 (proposed); 105/120 mm cannons.
 // Every faction starts with a biped; no faction has leg restrictions. Numbers (damage, costs, unlock timings) are not

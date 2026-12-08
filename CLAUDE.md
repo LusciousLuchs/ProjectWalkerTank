@@ -31,7 +31,7 @@ See README.md for the feature list, controls, build commands and source layout.
   Tahaluf tier 4 (the Saqr salvo is ours), artillery tier (we put mortars at 2, the howitzer at 3), research costs.
 - Faction names (the owner's choices): **The Brussels Pact** ("Pact"), **The Tianxia Compact** ("Tianxia"),
   **Confederación de Gran Colombia** ("Gran Colombia"), **The Sankofa League** ("Sankofa"), **Tahaluf Alhilal**
-  ("Tahaluf"; the owner kept this name over the workbook's "T'khalif al Hilal"), **The Grand Empire of the Rising Sun** ("Empire", from the workbook).
+  ("Tahaluf"; the owner kept this name over the workbook's "T'khalif al Hilal"; tagline "The Alliance of the Crescent"), **The Grand Empire of the Rising Sun** ("Empire", from the workbook).
 - Parked earlier owner calls (from before the workbook and the reset): the Sankofa League as the lowest tech and cheapest
   faction. Ask before bringing it back.
 - Faction traits in battle (factions.hpp `Trait`): Pact recon (all enemies on sensors for the first 30 s); Tianxia

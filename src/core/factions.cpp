@@ -20,9 +20,9 @@ static const Faction TABLE[FACTION_COUNT] = {
     },
     {
         FactionId::Tahaluf, "Tahaluf Alhilal", "Tahaluf",
-        "The Order of the Crescent.",
+        "The Alliance of the Crescent.",
         "The Middle East.",
-        "The nations of the Middle East, sworn together as the Order of the Crescent. They answer to no bloc and trust "
+        "The nations of the Middle East, sworn together as the Alliance of the Crescent. They answer to no bloc and trust "
         "none: every border is a front. What the Tahaluf lack in shield technology they make up for in reach. Their "
         "walkers are missile carriers first, and the Saqr, the Falcon, is the most feared guided missile on any "
         "battlefield.",
