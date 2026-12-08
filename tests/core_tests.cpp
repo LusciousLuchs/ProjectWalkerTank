@@ -346,6 +346,36 @@ int main() {
       CHECK(cross > 0, "the second enemy fights"); }
     // arc solver
     { float p; CHECK(solveArc(170, 21.5f, 300, 0, p) && p > 0.1f, "arc solves"); CHECK(!solveArc(100, 21.5f, 2000, 0, p), "arc out of range"); }
+    // the shaped hull (Sprocket-style designer)
+    {
+        HullShape h = makeHull(4, 2, 3, 4, 45);
+        CHECK(std::fabs(hullVolume(h) - 24) < 0.01f && std::fabs(hullArea(h) - 52) < 0.01f, "a box hull measures right");
+        for (int p = 0; p < h.plates(); p++) { V3 n = plateNormal(h, p), c = plateCentre(h, p); CHECK(dot3(n, c) > 0, "plates face out"); }
+        float t; int pl = hullRaycast(h, {0, 0, 10}, {0, 0, -1}, t);
+        CHECK(pl == h.frontPlate() && std::fabs(t - 8) < 1e-3f, "a shot from the front meets the front plate");
+        extrudeEnd(h, true, 1); CHECK(h.rings() == 3 && std::fabs(hullVolume(h) - 30) < 0.01f, "pushing out the front adds a section");
+        cutRing(h, 0); CHECK(h.rings() == 4 && std::fabs(hullVolume(h) - 30) < 0.01f, "cutting a ring keeps the shape");
+        cutEdge(h, 0, true); CHECK(h.P == 5, "cutting the roof edge adds one corner (it is its own mirror)");
+        cutEdge(h, 2, true); CHECK(h.P == 7, "cutting a side edge cuts its mirror too");
+        bool twins = true; for (int k = 0; k < (int)h.pts.size(); k++) if (mirrorCorner(h, k) < 0) twins = false;
+        CHECK(twins, "every corner keeps its mirror twin");
+        CHECK(std::fabs(hullVolume(h) - 30) < 0.01f, "cutting edges keeps the volume");
+        h.thick(3) = 120;
+        HullShape back; CHECK(hullFromJson(hullToJson(h), back) && back.P == h.P && back.pts.size() == h.pts.size() && back.thick(3) == 120, "hull saves and loads");
+        CHECK(removeCorner(h, 0, true) && removeRing(h, 1), "corners and rings can be removed");
+        // stats: a box hull at standard plates protects like standard plating; thicker is heavier and tougher
+        MechDesign starter; starter.legType = (int)ChassisId::Quad; starter.size = 1;
+        MechDesign d = starter;
+        const Chassis& c = chassisOf(d);
+        d.hull = makeHull(4, c.hullW, c.hullH, c.hullL, 45);
+        MechStats a = computeStats(d), plain = computeStats(starter);
+        CHECK(std::fabs(a.armor - plain.armor) < 1 && std::fabs(a.mass - plain.mass) < 0.5f, "a box hull at 45 mm matches standard plating");
+        setAllPlates(d.hull, 90); MechStats b = computeStats(d);
+        CHECK(b.armor > a.armor * 1.7f && b.mass > a.mass, "thicker plates: more armour and more weight");
+        scaleHull(d.hull, 0.5f, 0.5f, 0.5f); MechStats cr = computeStats(d);
+        CHECK(cr.power < b.power && !cr.warnings.empty(), "a cramped hull starves the reactor");
+        MechDesign e; CHECK(designFromJson(designToJson(d), e) && !e.hull.empty() && e.hull.pts.size() == d.hull.pts.size(), "a design keeps its hull");
+    }
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }

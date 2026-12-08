@@ -8,6 +8,8 @@ Newest first. The top section becomes the release notes on GitHub.
 - **Join the OAB Discord** from the main menu.
 - **Big screens:** the whole interface now grows with the screen, so nothing is cut off at 1080p, 1440p or 4K (or set its size yourself in Settings).
 - **Sandbox** goes straight into the workshop; choosing a faction is optional there.
+- **Shape your hull like in Sprocket:** the workshop's new Hull tab. Drag corners and plates with arrows, push out new sections, cut in rings and edges, mirror both sides, undo and redo. Each plate has its own thickness, shown in colour if you like: thick plates protect more and weigh more, a bigger hull weighs more, and a hull too small inside starves the reactor. Click the hull to put your weapons where you want them.
+- **Futuristic button sounds:** a soft blip when you point at a button, a chirp when you press it, and a deeper tone for deploying. Volume in Settings.
 
 ## 0.1.1-alpha
 

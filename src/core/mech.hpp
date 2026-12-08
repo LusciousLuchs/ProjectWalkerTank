@@ -3,6 +3,8 @@
 #include <vector>
 #include "factions.hpp"
 #include "rng.hpp"
+#include "vec.hpp"
+#include "hull.hpp"
 
 // ---------------------------------------------------------------- frames: leg layout x size
 // A walker's frame is two separate choices: how many legs (2, 3, 4, 6, 8) and how big (light .. super-heavy).
@@ -130,6 +132,7 @@ enum Detail { D_SKIRTS = 1, D_SHOULDER = 2, D_ANTENNA = 4, D_EXHAUST = 8, D_MAST
               D_TOES = 64, D_SPIKES = 128, D_FLOODLIGHT = 256, D_CAGE = 512 };
 
 struct Mount { int hardpoint = 0; std::string weapon; int group = 1; };   // group 1 = left click, 2 = right click
+struct HpPlace { bool set = false; float x = 0, y = 0, z = 0; };          // a hardpoint the player moved (hull-local)
 
 struct MechDesign {
     std::string name = "Unnamed";
@@ -152,7 +155,14 @@ struct MechDesign {
     int details = D_SHOULDER | D_VENTS;
     float primary[3] = {0.5f, 0.5f, 0.5f}, secondary[3] = {0.2f, 0.2f, 0.2f}, accent[3] = {0.9f, 0.7f, 0.2f};
     std::string number = "01";
+    // the Sprocket-style designer: the hull as shaped (empty: the frame's own, drawn in hullStyle with armorTier plates)
+    HullShape hull;
+    std::vector<HpPlace> hpPlace;   // by hardpoint: where the player put it (unset: the frame's place)
 };
+constexpr float TIER_MM[4] = {25, 45, 70, 100};   // plate thickness of light, standard, heavy and Bulwark plating
+HullShape hullOf(const MechDesign& d);              // the shaped hull, or the frame's in its style (armorTier plates)
+Hardpoint hardpointOf(const MechDesign& d, int i);  // a hardpoint where the player put it
+void fitHullToFrame(MechDesign& d, const Chassis& from);   // after a frame change: the shaped hull and hardpoints scaled
 
 struct MechStats {
     float mass = 0, maxMass = 0, loadRatio = 0;
@@ -165,6 +175,7 @@ struct MechStats {
     float heatCap = 0, cooling = 0, heatPerSec = 0;
     float dps = 0, alpha = 0, avgRange = 0, maxRange = 0;
     float cost = 0;
+    float armorMass = 0, hullVolume = 0, plateMM = 0;   // (plateMM, hullVolume: shaped hulls only)
     int   weapons = 0;
     std::vector<std::string> warnings;
 };

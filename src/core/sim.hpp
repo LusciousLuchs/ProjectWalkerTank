@@ -5,12 +5,6 @@
 #include "mech.hpp"
 
 // The battle, with no graphics. The app draws what this produces; the tests run it headless.
-struct V3 { float x = 0, y = 0, z = 0; };
-inline V3 operator+(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-inline V3 operator-(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-inline V3 operator*(V3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
-float len3(V3 a);
-V3 norm3(V3 a);
 
 struct WeaponState {
     int mountIndex = 0;      // index into design.mounts

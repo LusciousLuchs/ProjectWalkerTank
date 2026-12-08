@@ -1,5 +1,6 @@
 #include "game.hpp"
 #include "settings.hpp"
+#include "hulledit.hpp"
 #include <cmath>
 #include <algorithm>
 #include <filesystem>
@@ -485,18 +486,20 @@ void Game::draw3D() {
         const Chassis& c = chassisOf(design);
         if (hDist <= 0) hDist = c.height * 3.0f + 6;
         float dt = GetFrameTime();
-        if (autoRotate && mode == Mode::Hangar && !IsMouseButtonDown(MOUSE_BUTTON_LEFT)) hYaw += dt * 0.25f;
+        bool editing = mode == Mode::Hangar && hulledit::active();   // the hull editor: the walker stands still
+        if (autoRotate && !editing && mode == Mode::Hangar && !IsMouseButtonDown(MOUSE_BUTTON_LEFT)) hYaw += dt * 0.25f;
         if (mode != Mode::Hangar) hYaw += dt * 0.2f;
         // treadmill: walk the mech forward so the legs animate
-        MechPose p; p.time = time; p.legYaw = 0; p.torsoYaw = std::sin(time * 0.5f) * 0.25f;
+        MechPose p; p.time = time; p.legYaw = 0; p.torsoYaw = editing ? 0 : std::sin(time * 0.5f) * 0.25f;
+        p.still = editing; p.plateView = editing && hulledit::plateView();
         MechStats st = computeStats(design);
-        float sp = (walkPreview || mode != Mode::Hangar) ? std::min(st.speed, 8.5f) : 0;
+        float sp = editing ? 0 : (walkPreview || mode != Mode::Hangar) ? std::min(st.speed, 8.5f) : 0;
         p.vz = sp; p.speed = sp; hWalkZ += sp * dt; p.z = hWalkZ; p.walkDist = hWalkZ;
         if (hWalkZ > 300) { for (auto& f : hVis.feet) { f.planted.z -= 300; f.from.z -= 300; f.to.z -= 300; } hWalkZ -= 300; p.z = hWalkZ; }
         updateGait(hVis, design, p, dt);
         p.vx = 0;
         std::vector<bool> none; p.hpDestroyed = &none;
-        Vector3 tgt = {0, c.height * 0.42f, hWalkZ};
+        Vector3 tgt = {0, editing ? c.hullY : c.height * 0.42f, hWalkZ};   // (shaping the hull: look at the hull)
         if (mode == Mode::CampHub) {   // the operations panel covers the left: frame the walker to the right of it
             float k = hDist * 0.42f;
             tgt.x -= std::cos(hYaw) * k; tgt.z += std::sin(hYaw) * k;

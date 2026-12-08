@@ -42,7 +42,7 @@ and the research costs are placeholders: the workbook leaves them open.
 - **Settings** (main menu and pause menu): window or full screen, size, vertical sync, frame rate limit, graphics
   engine, quality, interface size (automatic: bigger on bigger screens), mouse sensitivity, invert, field of view.
   Saved in Documents/OAB Foundry/Project Walker/settings.json. F11 switches full screen. The main menu links to the
-  OAB Discord.
+  OAB Discord. Buttons blip and chirp (master and interface volume in Settings).
 - **Six factions, all hostile to one another** (see the Codex in-game). Each has its own equipment and a battle trait:
   - **The Tianxia Compact** (China, North Korea, Mongolia, Russia): electronic warfare. They only show on enemy sensors
     within 160 m or just after they fire, and missiles aimed at them steer badly. 125 mm cannons.
@@ -74,6 +74,11 @@ and the research costs are placeholders: the workbook leaves them open.
   fire groups; armour tier, reactor, shield generator, heat sinks; hull shape, cockpit, leg style, armour plating, ten
   detail parts, three paint colours, five patterns, emblems and a hull number. Live stats with warnings. In the
   campaign it only offers what you have researched. Designs save as JSON in Documents/OAB Foundry/Project Walker/Designs.
+- **Shape the hull like in Sprocket** (the workshop's Hull tab): pick corners or plates and drag the coloured arrows,
+  push the front or back plate out into a new section, cut rings and edges in, mirror both sides, undo and redo (Ctrl+Z,
+  Ctrl+Y). Every plate has its own thickness: plates weigh their area times thickness, armour comes from how thick they
+  are, and a hull too small inside starves the reactor. Weapons go where you click on the hull. (Next: legs you shape
+  yourself, then shots that bounce or go through depending on where and at what angle they hit.)
 - **Battles:** destroy the enemy; hold the ground (90 seconds in the zone in the middle with no enemy in it); or a
   three-way battle where two enemies fight you and each other.
 - **Support units** (enemy NPCs; only walkers are player-controlled, and victory counts enemy walkers): older main

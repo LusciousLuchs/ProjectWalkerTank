@@ -12,6 +12,8 @@
 #include "settings.hpp"
 #include "render.hpp"
 #include "rlImGui.h"
+#include "hulledit.hpp"
+#include "uisound.hpp"
 
 static ImU32 col32(Col c, float a = 1) { return IM_COL32((int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255), (int)(a * 255)); }
 static ImVec4 vec4(const float* c, float a = 1) { return ImVec4(c[0], c[1], c[2], a); }
@@ -396,7 +398,7 @@ static void hubOperations(float panelH) {
     bool can = st > 0 && locked.empty() && ms.weapons > 0;
     if (!can) ImGui::BeginDisabled();
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.20f, 0.12f, 1));
-    if (ImGui::Button("DEPLOY", ImVec2(-1, 40))) G.startOperation(G.op);
+    if (ImGui::Button("DEPLOY", ImVec2(-1, 40))) { uisound::confirm(); G.startOperation(G.op); }
     ImGui::PopStyleColor();
     if (!can) ImGui::EndDisabled();
     ImGui::EndChild();
@@ -610,7 +612,7 @@ static void tabChassis(MechDesign& d) {
         char lab[48]; snprintf(lab, sizeof lab, "%d  %s", L.legs, L.name);
         bool ok = u.legOk(i);
         if (!ok) ImGui::BeginDisabled();
-        if (ImGui::Selectable(lab, d.legType == i, 0, ImVec2(118, 0))) { d.legType = i; frameChanged(d); }
+        if (ImGui::Selectable(lab, d.legType == i, 0, ImVec2(118, 0))) { const Chassis& old = chassisOf(d); d.legType = i; fitHullToFrame(d, old); frameChanged(d); }
         if (!ok) ImGui::EndDisabled();
         ImGui::SameLine(130);
         if (ok) ImGui::TextDisabled("speed %.2f  load %.2f  aim %.2f", L.speed, L.load, L.stability);
@@ -623,7 +625,7 @@ static void tabChassis(MechDesign& d) {
     for (int i = 0; i < SIZE_COUNT; i++) {
         const Chassis& c = chassis(d.legType, i);
         ImGui::PushID(100 + i);
-        if (ImGui::Selectable(sizeClass(i).name, d.size == i, 0, ImVec2(118, 0))) { d.size = i; frameChanged(d); }
+        if (ImGui::Selectable(sizeClass(i).name, d.size == i, 0, ImVec2(118, 0))) { const Chassis& old = chassisOf(d); d.size = i; fitHullToFrame(d, old); frameChanged(d); }
         ImGui::SameLine(130);
         ImGui::TextDisabled("%.0f t   %d hardpoints", c.mass, (int)c.hardpoints.size());
         ImGui::PopID();
@@ -678,7 +680,14 @@ static void tabSystems(MechDesign& d) {
     ImGui::TextDisabled("Armour, reactor and cooling. Everything weighs something.");
     ImGui::Separator();
     ImGui::TextUnformatted("Armour");
-    for (int i = 0; i < 4; i++) { if (ImGui::RadioButton(ARMOR_NAMES[i], d.armorTier == i)) d.armorTier = i; }
+    if (!d.hull.empty()) ImGui::TextDisabled("Your shaped hull's plates average %.0f mm (the Hull tab sets each one). Set them all to:", computeStats(d).plateMM);
+    for (int i = 0; i < 4; i++) {
+        char lab[64]; snprintf(lab, sizeof lab, "%s  (%.0f mm)", ARMOR_NAMES[i], TIER_MM[i]);
+        if (ImGui::RadioButton(lab, d.armorTier == i && (d.hull.empty() || std::fabs(computeStats(d).plateMM - TIER_MM[i]) < 0.5f))) {
+            d.armorTier = i;
+            if (!d.hull.empty()) setAllPlates(d.hull, TIER_MM[i]);
+        }
+    }
     ImGui::Spacing(); ImGui::TextUnformatted("Reactor");
     for (int i = 0; i < 3; i++) { if (ImGui::RadioButton(REACTOR_NAMES[i], d.reactorTier == i)) d.reactorTier = i; }
     ImGui::Spacing(); ImGui::TextUnformatted("Shield generator");
@@ -776,10 +785,13 @@ static void statsPanel(const MechDesign& d) {
     ImGui::PopTextWrapPos();
 }
 
+static int forceTab = -1;
+void uiOpenTab(int t) { forceTab = t; }
 static void drawHangar() {
     float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     MechDesign& d = G.design;
     // top strip
+    hulledit::beginFrame();
     positionPanel(0, 0, W, 48);
     ImGui::Begin("##top", nullptr, CLEAR);
     ImGui::SetCursorPos(ImVec2(12, 8));
@@ -804,6 +816,7 @@ static void drawHangar() {
     ImGui::SameLine(W - 250);
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.20f, 0.12f, 1));
     if (ImGui::Button(G.inCampaign ? "TO THE OPERATIONS  >" : "DEPLOY  >", ImVec2(230, 32))) {
+        uisound::confirm();
         if (G.inCampaign) { G.camp.design = d; G.saveCampaign(); G.mode = Mode::CampHub; } else G.mode = Mode::Setup;
     }
     ImGui::PopStyleColor();
@@ -812,12 +825,15 @@ static void drawHangar() {
     positionPanel(10, 52, 380, H - 62);
     beginPanel("Workshop", nullptr, PANEL);
     if (ImGui::BeginTabBar("tabs")) {
-        if (ImGui::BeginTabItem("Chassis")) { tabChassis(d); ImGui::EndTabItem(); }
+        auto F = [](int t) { ImGuiTabItemFlags f = forceTab == t ? ImGuiTabItemFlags_SetSelected : 0; return f; };
+        if (ImGui::BeginTabItem("Chassis", nullptr, F(0))) { tabChassis(d); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem("Hull", nullptr, F(1))) { hulledit::panel(d); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Arms")) { tabArms(d); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Systems")) { tabSystems(d); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Look")) { tabLook(d); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Files")) { tabFiles(d); ImGui::EndTabItem(); }
         ImGui::EndTabBar();
+        forceTab = -1;
     }
     ImGui::End();
 
@@ -826,10 +842,15 @@ static void drawHangar() {
     statsPanel(d);
     ImGui::End();
 
-    // orbit and zoom the preview with the mouse when not over a panel
+    hulledit::endFrame();
+    // the hull editor's picks and arrows; then orbit (left or right mouse) and zoom the preview when not over a panel
     ImGuiIO& io = ImGui::GetIO();
+    static bool editDrag = false;
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) editDrag = false;
+    if (hulledit::active()) { if (hulledit::input(d, io.WantCaptureMouse)) editDrag = true; hulledit::overlay(d); }
     if (!io.WantCaptureMouse) {
-        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) { Vector2 md = GetMouseDelta(); G.hYaw -= md.x * 0.006f; G.hPitch = std::clamp(G.hPitch + md.y * 0.005f, -0.1f, 1.2f); }
+        bool orbit = (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && !editDrag) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+        if (orbit) { Vector2 md = GetMouseDelta(); G.hYaw -= md.x * 0.006f; G.hPitch = std::clamp(G.hPitch + md.y * 0.005f, -0.1f, 1.2f); }
         G.hDist *= 1.0f - GetMouseWheelMove() * 0.08f;
     }
 }
@@ -880,7 +901,7 @@ static void drawSetup() {
     if (ImGui::Button("Back to the hangar", ImVec2(200, 40))) G.mode = Mode::Hangar;
     ImGui::SameLine();
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.20f, 0.12f, 1));
-    if (ImGui::Button("DROP INTO BATTLE", ImVec2(-1, 40))) G.startBattle();
+    if (ImGui::Button("DROP INTO BATTLE", ImVec2(-1, 40))) { uisound::confirm(); G.startBattle(); }
     ImGui::PopStyleColor();
     ImGui::End();
 }
@@ -1164,6 +1185,12 @@ static void settingsWindow() {
     if (ImGui::Combo("##q", &CFG.quality, "High\0Medium (no ambient occlusion, softer shadows)\0Low (no shadows or glow)\0")) { applyGraphics(); changed = true; }
     row("Show the frame rate");
     if (ImGui::Checkbox("##fps", &CFG.showFps)) changed = true;
+
+    title("SOUND");
+    row("Master volume");
+    { int v = (int)std::lround(CFG.volMaster * 100); if (ImGui::SliderInt("##vm", &v, 0, 100, "%d%%")) { CFG.volMaster = v / 100.0f; changed = true; } }
+    row("Interface sounds");
+    { int v = (int)std::lround(CFG.volUi * 100); if (ImGui::SliderInt("##vu", &v, 0, 100, "%d%%")) { CFG.volUi = v / 100.0f; changed = true; } }
 
     title("INTERFACE");
     {

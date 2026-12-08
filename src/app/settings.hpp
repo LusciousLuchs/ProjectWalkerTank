@@ -15,6 +15,8 @@ struct Settings {
     // graphics
     int quality = 0;                 // 0 high, 1 medium (no ambient occlusion, smaller shadows), 2 low (no shadows or glow)
     bool showFps = false;
+    // sound (0..1)
+    float volMaster = 0.8f, volUi = 0.7f;
     // interface
     float uiScale = 0;               // 0: automatic (bigger on bigger screens), else 0.75 .. 2
     // battle camera and mouse

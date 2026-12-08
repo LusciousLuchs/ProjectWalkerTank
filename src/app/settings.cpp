@@ -28,6 +28,8 @@ void loadSettings() {
     get("vsync", CFG.vsync); get("fpsCap", CFG.fpsCap); get("renderer", CFG.renderer);
     get("quality", CFG.quality); get("showFps", CFG.showFps); get("uiScale", CFG.uiScale);
     get("mouseSens", CFG.mouseSens); get("invertY", CFG.invertY); get("fov", CFG.fov);
+    get("volMaster", CFG.volMaster); get("volUi", CFG.volUi);
+    CFG.volMaster = std::clamp(CFG.volMaster, 0.0f, 1.0f); CFG.volUi = std::clamp(CFG.volUi, 0.0f, 1.0f);
     CFG.resW = std::clamp(CFG.resW, 960, 7680); CFG.resH = std::clamp(CFG.resH, 600, 4320);
     CFG.renderer = std::clamp(CFG.renderer, 0, 3); CFG.quality = std::clamp(CFG.quality, 0, 2);
     CFG.fpsCap = std::clamp(CFG.fpsCap, 0, 360);
@@ -41,6 +43,7 @@ void saveSettings() {
     j["vsync"] = CFG.vsync; j["fpsCap"] = CFG.fpsCap; j["renderer"] = CFG.renderer;
     j["quality"] = CFG.quality; j["showFps"] = CFG.showFps; j["uiScale"] = CFG.uiScale;
     j["mouseSens"] = CFG.mouseSens; j["invertY"] = CFG.invertY; j["fov"] = CFG.fov;
+    j["volMaster"] = CFG.volMaster; j["volUi"] = CFG.volUi;
     std::ofstream(settingsFile()) << j.dump(1);
 }
 

@@ -14,7 +14,10 @@ struct MechPose {
     bool wreck = false;
     const std::vector<bool>* hpDestroyed = nullptr;     // indexed by hardpoint
     float heat01 = 0;
+    bool still = false;         // no breathing bob (the hull editor)
+    bool plateView = false;     // a shaped hull's plates coloured by thickness (the hull editor)
 };
+Col plateColour(float mm);      // the thickness view's colour: thin red, standard amber, thick green, very thick blue
 void updateGait(MechVis& v, const MechDesign& d, const MechPose& p, float dt);
 void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p);
 void drawWeaponModel(const WeaponDef& w, Col primary, Col secondary, Col dark, float glow);   // at the current transform, facing +z

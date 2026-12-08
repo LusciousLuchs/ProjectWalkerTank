@@ -22,6 +22,14 @@ See README.md for the feature list, controls, build commands and source layout.
   spots are real weak points). Legs: **2 to 4 joints each**, placed on the hull by the player; the player **shapes**
   them (segments, lengths, bend directions, limits, foot) and the game works out the walk, which the player **tunes**
   (stride, step height, lift, gait order). Leg counts stay **2, 3, 4, 6 or 8**.
+  **Phase 1 done (Dec 2026): the hull.** `core/hull.*` (`HullShape`: rings x corners, a thickness per plate, mirror
+  twins found by position, extrude/cut/remove, raycast, JSON), `MechDesign::hull` (empty: the frame's own hull in
+  `hullStyle` with `TIER_MM[armorTier]` plates via `hullOf`) and `hpPlace` (`hardpointOf`; sim muzzles use it),
+  `app/hulledit.*` (the Hull tab: pick, arrows, undo; the walker stands still and the camera looks at the hull).
+  Stats for a shaped hull: armour mass = frame armorMass x plate volume / (frame box area x 45 mm); armour points =
+  frame armour x (average mm / 45)^0.92; reactor x min(1, volume / half the frame box). A box at 45 mm equals standard
+  plating (tested). Still to do: phase 2 legs (task), phase 3 angle-based hits (the battle still uses the frame's
+  hit cylinder and an armour pool). Screenshots: `--scene hangar --hull 0..3`.
 - **The design workbook is the basis for everything in the campaign** (the owner, Dec 2026:
   `Project_Walker_Complete_Design.xlsx`; summarised in src/core/factions.hpp and the README). In short: Campaign
   (pick one of six factions, research, operations; Supreme Commander inspiration) and Sandbox (everything unlocked,
@@ -72,7 +80,8 @@ keeps the orbital test running. Measure with `walker_balance` (full kit) and `wa
   panel is designed for 1440 x 810 and grows as one; use `ImGui::GetIO().DisplaySize`, never `G.screenW`, for UI layout,
   and `toUi()` for world-to-screen points). Settings (`src/app/settings.*`, `CFG`, settings.json in the player's folder;
   screenshot runs use the defaults); the menu links the OAB Discord (PolyGun's invite). Sandbox skips any faction pick
-  (`G.sandboxFaction`, the workshop's "Fight as"). Cyan glass theme in `uiSetup`, corner brackets on every panel (`decorateWindows`), HUD
+  (`G.sandboxFaction`, the workshop's "Fight as"). Interface sounds are synthesised at start (`app/uisound.*`: hover
+  blip on a new ImGui HoveredId, chirp on a click, `confirm()` for deploy); screenshot runs open no audio device. Cyan glass theme in `uiSetup`, corner brackets on every panel (`decorateWindows`), HUD
   gauges `bar`, weapon rows and radar drawn by hand.
 - Rendering (render.cpp, `rnd::`): g3 (draw3d.cpp) emits world-space triangles with normals and a material code in
   the texcoord (u metal, v rough; v>=2 glow; u -1 ground, -2 rock); render.cpp lights them per pixel (GGX sun, 3D

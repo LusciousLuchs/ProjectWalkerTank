@@ -200,6 +200,26 @@ const char* shieldName(int t) {
     return N[std::clamp(t, 0, MAX_SHIELD)];
 }
 
+// ====================================================================== the shaped hull
+HullShape hullOf(const MechDesign& d) {
+    if (!d.hull.empty()) return d.hull;
+    const Chassis& c = chassisOf(d);
+    return makeHull(d.hullStyle, c.hullW, c.hullH, c.hullL, TIER_MM[std::clamp(d.armorTier, 0, 3)]);
+}
+Hardpoint hardpointOf(const MechDesign& d, int i) {
+    const Chassis& c = chassisOf(d);
+    Hardpoint h = c.hardpoints[std::clamp(i, 0, (int)c.hardpoints.size() - 1)];
+    if (i >= 0 && i < (int)d.hpPlace.size() && d.hpPlace[i].set) { h.x = d.hpPlace[i].x; h.y = d.hpPlace[i].y; h.z = d.hpPlace[i].z; }
+    return h;
+}
+void fitHullToFrame(MechDesign& d, const Chassis& from) {
+    const Chassis& to = chassisOf(d);
+    float sx = to.hullW / from.hullW, sy = to.hullH / from.hullH, sz = to.hullL / from.hullL;
+    if (!d.hull.empty()) scaleHull(d.hull, sx, sy, sz);
+    for (auto& h : d.hpPlace) { h.x *= sx; h.y *= sy; h.z *= sz; }
+    if (d.hpPlace.size() > to.hardpoints.size()) d.hpPlace.resize(to.hardpoints.size());
+}
+
 // ====================================================================== stats
 static const float ARMOR_MASS[4] = {0.55f, 1.0f, 1.6f, 2.3f};
 static const float ARMOR_PTS[4]  = {0.55f, 1.0f, 1.55f, 2.1f};
@@ -240,10 +260,23 @@ MechStats computeStats(const MechDesign& d) {
         heat += w->heat / cd;
     }
     int sinks = std::clamp(d.heatSinks, 0, 8);
-    s.mass = c.mass + c.armorMass * ARMOR_MASS[at] + c.mass * 0.06f * REACTOR_MASS[rt] + wMass + sinks * 1.0f + c.mass * SH_MASS[st];
+    float armorMass = c.armorMass * ARMOR_MASS[at], armorPts = c.armor * ARMOR_PTS[at], room = 1, armorCost = at * 20.0f;
+    if (!d.hull.empty()) {
+        // a shaped hull: the plates weigh what they are (area x thickness, against the frame's box at standard 45 mm),
+        // and protect by their thickness (area-weighted). Too little room inside starves the reactor.
+        float boxArea = 2 * (c.hullW * c.hullH + c.hullH * c.hullL + c.hullW * c.hullL), boxVol = c.hullW * c.hullH * c.hullL;
+        float area = std::max(0.01f, hullArea(d.hull)), pv = plateVolume(d.hull), avg = pv / area;
+        s.hullVolume = hullVolume(d.hull); s.plateMM = avg;
+        armorMass = c.armorMass * pv / (boxArea * TIER_MM[1]);
+        armorPts = c.armor * std::pow(avg / TIER_MM[1], 0.92f);
+        armorCost = std::clamp((avg - TIER_MM[0]) / 25.0f, 0.0f, 4.0f) * 20.0f;
+        room = std::clamp(s.hullVolume / (0.5f * boxVol), 0.25f, 1.0f);
+    }
+    s.armorMass = armorMass;
+    s.mass = c.mass + armorMass + c.mass * 0.06f * REACTOR_MASS[rt] + wMass + sinks * 1.0f + c.mass * SH_MASS[st];
     s.maxMass = c.maxMass;
     s.loadRatio = s.mass / s.maxMass;
-    s.armor = c.armor * ARMOR_PTS[at] * t.armor;
+    s.armor = armorPts * t.armor;
     s.structure = c.structure;
     s.shield = c.armor * SH_PTS[st] * t.shield;
     s.shieldRegen = s.shield * (st == 4 ? 0.14f : st == 3 ? 0.12f : 0.08f);   // the Empire's arrays recharge faster
@@ -258,7 +291,7 @@ MechStats computeStats(const MechDesign& d) {
     s.turn = c.turn * t.turn * turnMul;
     s.torsoTurn = c.torsoTurn * t.turn * turnMul * 1.5f;
     s.stability = c.stability;
-    s.power = c.power * REACTOR_PWR[rt] * t.power;
+    s.power = c.power * REACTOR_PWR[rt] * t.power * room;
     s.powerUse = wPower + s.shieldPower;
     s.powerFactor = s.powerUse > s.power ? std::max(0.1f, (s.power - s.shieldPower) / std::max(0.01f, wPower)) : 1.0f;
     s.heatCap = 100 + sinks * 20.0f;
@@ -266,11 +299,12 @@ MechStats computeStats(const MechDesign& d) {
     s.heatPerSec = heat * s.powerFactor;
     s.dps = dps * s.powerFactor; s.alpha = alpha;
     s.avgRange = rangeW > 0 ? rangeSum / rangeW : 0; s.maxRange = maxR;
-    s.cost = (c.cost + wCost + at * 20 + rt * 25 + st * 30 + sinks * 4) * t.cost;
+    s.cost = (c.cost + wCost + armorCost + rt * 25 + st * 30 + sinks * 4) * t.cost;
     if (s.loadRatio > 1.0f) s.warnings.push_back("Overloaded: the legs cannot carry this weight at full speed.");
     if (s.powerUse > s.power) s.warnings.push_back("Reactor cannot power the shield and every weapon at once: fire rate is reduced.");
     if (s.heatPerSec > s.cooling * 1.3f) s.warnings.push_back("Runs hot: sustained fire will overheat this mech.");
     if (s.weapons == 0) s.warnings.push_back("No weapons fitted.");
+    if (room < 1) s.warnings.push_back("Cramped hull: the reactor doesn't fit, so it gives less power. Make the hull bigger inside.");
     return s;
 }
 
@@ -374,6 +408,11 @@ std::string designToJson(const MechDesign& d) {
     json ms = json::array();
     for (auto& m : d.mounts) ms.push_back({{"hardpoint", m.hardpoint}, {"weapon", m.weapon}, {"group", m.group}});
     j["mounts"] = ms;
+    if (!d.hull.empty()) j["hull"] = json::parse(hullToJson(d.hull));
+    json hp = json::array();
+    bool anyHp = false;
+    for (auto& h : d.hpPlace) { hp.push_back(h.set ? json::array({h.x, h.y, h.z}) : json()); anyHp |= h.set; }
+    if (anyHp) j["hardpointPlaces"] = hp;
     return j.dump(2);
 }
 bool designFromJson(const std::string& text, MechDesign& out) {
@@ -397,6 +436,13 @@ bool designFromJson(const std::string& text, MechDesign& out) {
             for (int i = 0; i < 3; i++) dst[i] = std::clamp(j[k][i].get<float>(), 0.0f, 1.0f);
     };
     col("primary", d.primary); col("secondary", d.secondary); col("accent", d.accent);
+    if (j.contains("hull") && j["hull"].is_object()) hullFromJson(j["hull"].dump(), d.hull);
+    if (j.contains("hardpointPlaces") && j["hardpointPlaces"].is_array())
+        for (auto& h : j["hardpointPlaces"]) {
+            HpPlace p;
+            if (h.is_array() && h.size() == 3) { p.set = true; p.x = h[0].get<float>(); p.y = h[1].get<float>(); p.z = h[2].get<float>(); }
+            d.hpPlace.push_back(p);
+        }
     if (j.contains("mounts") && j["mounts"].is_array())
         for (auto& m : j["mounts"]) {
             Mount mm; mm.hardpoint = m.value("hardpoint", 0); mm.weapon = m.value("weapon", std::string());

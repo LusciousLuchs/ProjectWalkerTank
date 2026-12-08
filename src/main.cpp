@@ -9,6 +9,8 @@
 #include "ui.hpp"
 #include "paths.hpp"
 #include "updater.hpp"
+#include "hulledit.hpp"
+#include "uisound.hpp"
 #include "version.hpp"
 #include "settings.hpp"
 #ifdef WALKER_BGFX
@@ -23,10 +25,11 @@ extern "C" void rlBgfxPrefer(int renderer);
 //   --tanks N --infantry N --helis N --jets N --hold --three F   (sandbox battle options)
 //   --weapon ID   put that weapon on the first two hardpoints (hangar and battle scenes)
 //   --demo   the player's mech fights by AI
+//   --hull N  (hangar) the hull editor open on a shaped hull: 0 a plate picked, 1 thickness colours, 2 corners, 3 weapons
 int main(int argc, char** argv) {
     const char* shot = nullptr; const char* weapon = nullptr; int frames = 0; const char* scene = "menu";
     int fac = 0, ch = -1, sz = -1, enemy = 1, seed = 3, W = 1440, H = 810, tabArg = 0, count = 3;
-    float pitch = -99; bool demo = false, hold = false, windowArg = false; int op = 0, tier = 0, three = -1, tanks = 0, infantry = 0, helis = 0, jets = 0;
+    float pitch = -99; bool demo = false, hold = false, windowArg = false; int hullDemo = -1, op = 0, tier = 0, three = -1, tanks = 0, infantry = 0, helis = 0, jets = 0;
     for (int i = 1; i < argc; i++) {
         auto is = [&](const char* s) { return !strcmp(argv[i], s) && i + 1 < argc; };
         if (is("--shot")) shot = argv[++i];
@@ -49,6 +52,7 @@ int main(int argc, char** argv) {
         else if (is("--jets")) jets = atoi(argv[++i]);
         else if (is("--three")) three = atoi(argv[++i]);
         else if (is("--weapon")) weapon = argv[++i];
+        else if (is("--hull")) hullDemo = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--hold")) hold = true;
         else if (!strcmp(argv[i], "--demo")) demo = true;
     }
@@ -68,6 +72,7 @@ int main(int argc, char** argv) {
     SetTargetFPS(CFG.fpsCap);
     if (!shot && CFG.windowMode != WindowMode::Windowed) applyDisplay();
     if (!std::getenv("WALKER_GFX")) applyGraphics();
+    if (!shot) uisound::init();   // (screenshot runs are silent)
     rlImGuiSetup(true);
     ImGui::GetIO().IniFilename = nullptr;
     uiSetup();
@@ -105,6 +110,7 @@ int main(int argc, char** argv) {
         }
         if (weapon) { setMount(G.design, 0, weapon); setMount(G.design, 1, weapon); }
         if (!strcmp(scene, "setup")) G.mode = Mode::Setup;
+        if (hullDemo >= 0) { hulledit::demo(G.design, hullDemo); uiOpenTab(1); }
         if (!strcmp(scene, "battle")) G.startBattle();
     }
     else if (!strcmp(scene, "lineup")) {   // one of each support unit parked in front of the camera
@@ -156,6 +162,7 @@ int main(int argc, char** argv) {
         rlImGuiBegin();
         rlImGuiSetContentScale(uiScaleNow());   // the whole interface, bigger on bigger screens
         uiFrame();
+        uisound::frame();
         rlImGuiEnd();
         EndDrawing();
         frame++;
@@ -164,6 +171,7 @@ int main(int argc, char** argv) {
     if (!shot && CFG.windowMode == WindowMode::Windowed && !IsWindowMaximized()) {   // the window's size for next time
         CFG.resW = GetScreenWidth(); CFG.resH = GetScreenHeight(); saveSettings();
     }
+    uisound::shutdown();
     rlImGuiShutdown();
     CloseWindow();
     return 0;

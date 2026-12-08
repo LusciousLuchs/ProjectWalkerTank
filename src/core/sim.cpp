@@ -27,7 +27,7 @@ bool solveArc(float v, float g, float d, float dh, float& pitch, bool low) {
 
 V3 Battle::muzzleWorld(const Mech& m, int hp) const {
     const Chassis& c = chassisOf(m.design);
-    const Hardpoint& h = c.hardpoints[std::clamp(hp, 0, (int)c.hardpoints.size() - 1)];
+    Hardpoint h = hardpointOf(m.design, hp);
     float sy = std::sin(m.torsoYaw), cy = std::cos(m.torsoYaw);
     // forward = (sin,cos) in (x,z); right = (cos,-sin)
     float fx = h.z + (h.z > 0 ? 0.8f : 0.0f);

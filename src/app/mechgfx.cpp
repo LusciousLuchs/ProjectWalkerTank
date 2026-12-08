@@ -232,7 +232,8 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
 
     // bob with the walk
     float bob = 0;
-    if (!p.wreck) {
+    if (p.still) {}
+    else if (!p.wreck) {
         float st = std::max(c.stride, 1.0f);
         bob = std::fabs(std::sin(p.walkDist * PI / st)) * std::min(1.0f, std::hypot(p.vx, p.vz) / 3.0f) * hh * 0.06f;
         bob += std::sin(p.time * 1.6f) * 0.015f * hh;
@@ -326,7 +327,28 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
     translate(p.x, hullY - bob, p.z); rotY(p.torsoYaw);
     if (p.wreck) rotZ(0.25f);
     float topY = hh * 0.5f;
-    switch (d.hullStyle) {
+    bool shaped = !d.hull.empty();
+    if (shaped) {   // the player's own hull: its plates, welded along every edge
+        const HullShape& H = d.hull;
+        std::vector<V3> pos, nrm;
+        for (int pl = 0; pl < H.plates(); pl++) {
+            pos.clear(); nrm.clear();
+            V3 n = toWorldDir(plateNormal(H, pl));
+            for (auto& t : hullTriangles(H)) if (t.plate == pl) for (V3 q : {t.a, t.b, t.c}) { pos.push_back(toWorld(q)); nrm.push_back(n); }
+            Col pc = p.plateView ? plateColour(H.thick(pl)) : pri;
+            if (p.plateView) setMaterial(0.1f, 0.8f); else PAINT();
+            trisN(pos, nrm, pc);
+        }
+        DARKM();
+        float er = std::clamp(std::min(hw, hh) * 0.012f, 0.015f, 0.05f);
+        for (int r = 0; r < H.rings(); r++) for (int j = 0; j < H.P; j++) {
+            rod(toWorld(H.at(r, j)), toWorld(H.at(r, j + 1)), er, er, 4, dark);
+            if (r + 1 < H.rings()) rod(toWorld(H.at(r, j)), toWorld(H.at(r + 1, j)), er, er, 4, dark);
+        }
+        PAINT();
+        V3 lo, hi; hullBounds(H, lo, hi);
+        hw = std::max(hi.x, -lo.x) * 2; hh = std::max(hi.y, -lo.y) * 2; hl = std::max(hi.z, -lo.z) * 2; topY = hi.y;
+    } else switch (d.hullStyle) {
         case 0: {   // angular: sloped nose
             std::vector<float> poly = { -hl * 0.5f, -hh * 0.5f,   hl * 0.5f, -hh * 0.5f,   hl * 0.5f, -hh * 0.05f,   hl * 0.22f, hh * 0.5f,   -hl * 0.5f, hh * 0.5f };
             prismX(poly, hw, pri);
@@ -356,13 +378,14 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
             topY = hh * 0.5f + 0.3f; break; }
     }
     // armour plating
-    for (int k = 0; k < d.plating; k++) {
+    for (int k = 0; k < (shaped ? 0 : d.plating); k++) {
         push(); translate(0, topY * 0.55f + k * 0.12f, -hl * 0.15f); bbox(hw * (0.7f - 0.12f * k), 0.18f, hl * (0.55f - 0.08f * k), mixc(sec, steel, 0.2f)); pop();
         for (int s2 = -1; s2 <= 1; s2 += 2) { push(); translate(s2 * (hw * 0.5f + 0.06f * (k + 1)), -hh * 0.1f + k * hh * 0.18f, hl * 0.1f); bbox(0.16f, hh * 0.3f, hl * (0.45f - 0.07f * k), sec); pop(); }
     }
     // paint patterns
     float hx = hw * 0.5f + 0.02f;
-    if (d.pattern == 1) {
+    if (shaped) {}
+    else if (d.pattern == 1) {
         for (int k = -1; k <= 1; k += 2) { push(); translate(k * (hw * 0.5f + 0.03f), -hh * 0.28f, 0); box(0.08f, hh * 0.4f, hl * 1.01f, sec); pop(); }
     } else if (d.pattern == 2) {
         for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.16f, topY + 0.02f, -hl * 0.1f); box(hw * 0.1f, 0.04f, hl * 0.7f, acc); pop(); }
@@ -381,7 +404,7 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
         }
     }
     // emblem on each flank and a number on the roof / flank
-    if (d.emblem > 0) {
+    if (d.emblem > 0 && !shaped) {
         auto tris = emblemTris(d.emblem);
         float es = std::min(hh, hl) * 0.28f;
         for (int k = -1; k <= 1; k += 2) {
@@ -393,7 +416,7 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
             pop();
         }
     }
-    if (!d.number.empty()) {
+    if (!d.number.empty() && !shaped) {
         float cs = hh * 0.05f;
         int n = (int)std::min<size_t>(d.number.size(), 3);
         for (int ch = 0; ch < n; ch++) {
@@ -407,7 +430,24 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
     // cockpit at the front
     float cz = hl * (d.hullStyle == 3 ? 0.18f : 0.30f);
     Col glass = {0.10f, 0.28f, 0.34f};
-    switch (d.cockpit) {
+    if (shaped) {   // a visor set into the upper half of the front plate
+        const HullShape& H = d.hull;
+        int fp = H.frontPlate();
+        V3 m = plateCentre(H, fp), n = plateNormal(H, fp);
+        auto cs = H.plateCorners(fp);
+        V3 lo{1e9f, 1e9f, 0}, hi{-1e9f, -1e9f, 0};
+        for (int k : cs) { lo.y = std::min(lo.y, H.pts[k].y); hi.y = std::max(hi.y, H.pts[k].y); }
+        std::vector<V3> pos, nrm;
+        V3 wn = toWorldDir(n);
+        for (size_t i = 0; i < cs.size(); i++) {   // the plate's outline shrunk toward a point high on it
+            V3 anchor = {m.x, m.y + (hi.y - m.y) * 0.45f, m.z};
+            V3 a = H.pts[cs[i]], b = H.pts[cs[(i + 1) % cs.size()]];
+            a = anchor + (a - anchor) * 0.55f; b = anchor + (b - anchor) * 0.55f;
+            a.y = std::max(a.y, anchor.y - (hi.y - lo.y) * 0.08f); b.y = std::max(b.y, anchor.y - (hi.y - lo.y) * 0.08f);
+            for (V3 q : {anchor, a, b}) { pos.push_back(toWorld(q + n * 0.04f)); nrm.push_back(wn); }
+        }
+        setEmissive(true); trisN(pos, nrm, mulc(d.cockpit >= 2 ? mixc(K(colOf(d.accent)), {0.1f, 0.1f, 0.1f}, 0.2f) : glass, 1.4f * wreck)); setEmissive(false);
+    } else switch (d.cockpit) {
         case 0: push(); translate(0, hh * 0.28f, hl * 0.50f - 0.05f); rotX(-0.35f); setEmissive(true); box(hw * 0.7f, hh * 0.20f, 0.12f, mulc(glass, 1.4f * wreck)); setEmissive(false); pop(); break;
         case 1: push(); translate(0, topY * 0.92f, cz); ellipsoid(hw * 0.26f, hh * 0.24f, hl * 0.16f, 4, 8, K(glass)); pop(); break;
         case 2: push(); translate(0, hh * 0.18f, hl * 0.5f); setEmissive(true); box(hw * 0.55f, hh * 0.07f, 0.15f, mixc(K(colOf(d.accent)), {0.1f, 0.1f, 0.1f}, 0.2f)); setEmissive(false); pop(); break;
@@ -428,7 +468,7 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
         const WeaponDef* w = findWeapon(m.weapon);
         if (!w || m.hardpoint < 0 || m.hardpoint >= (int)c.hardpoints.size()) continue;
         if (p.hpDestroyed && m.hardpoint < (int)p.hpDestroyed->size() && (*p.hpDestroyed)[m.hardpoint]) continue;
-        const Hardpoint& h = c.hardpoints[m.hardpoint];
+        Hardpoint h = hardpointOf(d, m.hardpoint);
         push(); translate(h.x, h.y, h.z);
         // a side mount sits on a short pylon so it clears the hull
         if (std::fabs(h.x) > 1.0f) { push(); translate(-h.x * 0.12f, 0, -0.3f); box(0.45f, 0.45f, 1.2f, steel); pop(); }
@@ -438,3 +478,10 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
     pop();
 }
 void drawEmblemPreview(int) {}
+Col plateColour(float mm) {
+    static const float K[5] = {10, 30, 45, 80, 140};
+    static const Col C[5] = {{0.85f, 0.12f, 0.10f}, {0.90f, 0.45f, 0.10f}, {0.92f, 0.80f, 0.20f}, {0.30f, 0.75f, 0.35f}, {0.20f, 0.45f, 0.90f}};
+    if (mm <= K[0]) return C[0];
+    for (int i = 1; i < 5; i++) if (mm <= K[i]) return mixc(C[i - 1], C[i], (mm - K[i - 1]) / (K[i] - K[i - 1]));
+    return C[4];
+}
