@@ -2,7 +2,7 @@
 
 Newest first. The top section becomes the release notes on GitHub.
 
-## 0.1.1-alpha (not released yet)
+## 0.1.1-alpha
 
 - **Campaign:** choose one of six factions and fight twelve operations across its four fronts. Every win earns research points; research new walker classes (tripod, quadruped, hexapod, octopod), weapons and shields over four tiers. The enemy's technology keeps pace with yours. Every faction starts with a biped.
 - **Sandbox:** every frame and weapon unlocked for every faction, with three-way battles, support units and a hold objective to set up.
@@ -12,6 +12,7 @@ Newest first. The top section becomes the release notes on GitHub.
 - **New battles:** hold the ground, three-way fights, and fog of war (you only see enemies within sensor range).
 - **New enemies alongside the walkers:** older main battle tanks, infantry squads with ATGM teams (step on them), stealth helicopters firing ATGMs from a distance and stealth fighters making fast attack runs. Stealth aircraft only show up close in or right after they fire. Later operations bring more of them.
 - **Anti-air improves with each tier:** SAM launcher (tier 1), 35 mm flak cannon (tier 2; dual-purpose, it also fires armour-piercing shells at walkers and tanks), advanced SAM (tier 3), long-range SAM battery (tier 4). Better seekers see stealth aircraft from further away and fall for flares less often.
+- **The Empire has the most advanced shields:** standard shields at tier 2, the Bulwark array now at tier 3, and the new Kagami mirror array at tier 4: as strong as the Bulwark, back up sooner, and lasers and plasma glance off it.
 - **A new look:** proper sunlight and shadows, a sky with clouds and a sun, haze over the distance, mountains on the horizon, sculpted rocks, soft smoke, explosions and fires that light up their surroundings, scorch marks and footprints left on the ground, and glow on bright things. The workshop is now an indoor hangar bay.
 - **Vulkan:** the game now draws with Vulkan (DirectX 12 on Windows PCs without Vulkan, OpenGL as a last resort), on the same engine layer as PolyGun. The main menu shows which one is running.
 - **Better-looking walkers:** armoured legs with knee caps, hydraulic rams and steel struts, toed feet, bevelled armour, metal that shines, and a faceted hull.

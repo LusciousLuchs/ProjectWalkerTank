@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 # ---- version: the one place to change it. Raising it and pushing publishes a release (.github/workflows/release.yml):
 # a Windows installer and zip, and the Linux package. Every installed copy updates itself to it.
-project(ProjectWalker VERSION 0.1.0 LANGUAGES C CXX)
+project(ProjectWalker VERSION 0.1.1 LANGUAGES C CXX)
 set(WALKER_STAGE "alpha" CACHE STRING "Release stage: dev, alpha, beta, rc, or empty for a release")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
