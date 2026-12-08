@@ -19,15 +19,15 @@ static const Faction TABLE[FACTION_COUNT] = {
         {0.62f, 0.14f, 0.12f}, {0.20f, 0.20f, 0.22f}, {0.95f, 0.78f, 0.20f}
     },
     {
-        FactionId::Khalif, "T'khalif al Hilal", "T'khalif",
+        FactionId::Tahaluf, "Tahaluf Alhilal", "Tahaluf",
         "The Order of the Crescent.",
         "The Middle East.",
         "The nations of the Middle East, sworn together as the Order of the Crescent. They answer to no bloc and trust "
-        "none: every border is a front. What the T'khalif lack in shield technology they make up for in reach. Their "
+        "none: every border is a front. What the Tahaluf lack in shield technology they make up for in reach. Their "
         "walkers are missile carriers first, and the Saqr, the Falcon, is the most feared guided missile on any "
         "battlefield.",
         Trait::Missiles, "Missile doctrine",
-        "Only the T'khalif build the Saqr (Falcon) guided anti-tank missile, and their missile arsenal grows with "
+        "Only the Tahaluf build the Saqr (Falcon) guided anti-tank missile, and their missile arsenal grows with "
         "every tier.",
         {"The Levant", "Mesopotamia", "The Arabian sands", "The Zagros"},
         {},

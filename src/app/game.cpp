@@ -57,6 +57,10 @@ void Game::loadDesign(const std::string& name) {
 // ------------------------------------------------------------ campaign
 static fs::path campaignFile(int f) { return fs::u8path(campaignsFolder()) / fs::u8path(std::string(faction(f).shortName) + ".json"); }
 bool Game::campaignSaved(int f, Campaign* out) const {
+    if (f == (int)FactionId::Tahaluf) {   // the preview build saved Tahaluf campaigns under the name T'khalif
+        std::error_code ec; fs::path old = fs::u8path(campaignsFolder()) / fs::u8path("T'khalif.json");
+        if (fs::exists(old, ec) && !fs::exists(campaignFile(f), ec)) fs::rename(old, campaignFile(f), ec);
+    }
     std::ifstream in(campaignFile(f));
     if (!in) return false;
     std::stringstream ss; ss << in.rdbuf();

@@ -41,7 +41,7 @@ and the research costs are placeholders: the workbook leaves them open.
 - **Six factions, all hostile to one another** (see the Codex in-game). Each has its own equipment and a battle trait:
   - **The Tianxia Compact** (China, North Korea, Mongolia, Russia): electronic warfare. They only show on enemy sensors
     within 160 m or just after they fire, and missiles aimed at them steer badly. 125 mm cannons.
-  - **T'khalif al Hilal** (the Middle East, the Order of the Crescent): missiles. Only they build the Saqr (Falcon)
+  - **Tahaluf Alhilal** (the Middle East, the Order of the Crescent): missiles. Only they build the Saqr (Falcon)
     ATGM, and later the Saqr salvo launcher.
   - **The Brussels Pact** (US, Britain, France, Germany, Poland): information. Every enemy is on the map for the first
     30 seconds. The R-30 rotary cannon from the start, 105/120 mm cannons, the Lance advanced laser.

@@ -33,7 +33,7 @@ int main() {
     auto builds = [](const char* id, FactionId f) { const WeaponDef* w = findWeapon(id); return w && factionBuilds(*w, f); };
     CHECK(builds("rotary30", FactionId::Pact) && !builds("rotary30", FactionId::Tianxia), "Pact rotary autocannon");
     CHECK(builds("chain25", FactionId::Empire) && !builds("ac35", FactionId::Empire), "Empire 25 mm starter");
-    CHECK(builds("saqr", FactionId::Khalif) && !builds("saqr", FactionId::Pact) && !builds("atgm", FactionId::Khalif), "Saqr is T'khalif only");
+    CHECK(builds("saqr", FactionId::Tahaluf) && !builds("saqr", FactionId::Pact) && !builds("atgm", FactionId::Tahaluf), "Saqr is Tahaluf only");
     CHECK(builds("ember", FactionId::Sankofa) && !builds("rockets", FactionId::Sankofa), "Sankofa incendiary rockets replace rockets");
     CHECK(builds("c60", FactionId::GranColombia) && builds("rail_x", FactionId::GranColombia) && !builds("rail_x", FactionId::Pact), "Gran Colombia railguns");
     for (auto& w : weaponList()) {
@@ -44,7 +44,7 @@ int main() {
         CHECK(w.tier >= 1 && w.tier <= TIERS, "weapon tiers in range");
     }
     CHECK(builds("c105", FactionId::Pact) && builds("c120", FactionId::Empire) && builds("c125", FactionId::Tianxia) &&
-          builds("c125", FactionId::Khalif) && builds("c125", FactionId::Sankofa), "tank cannons by faction");
+          builds("c125", FactionId::Tahaluf) && builds("c125", FactionId::Sankofa), "tank cannons by faction");
     for (int f = 0; f < FACTION_COUNT; f++) {   // every faction has the tier-1 basics
         int cats = 0;
         for (auto& w : weaponList()) if (w.tier == 1 && w.starter && factionBuilds(w, (FactionId)f)) cats++;
@@ -188,7 +188,7 @@ int main() {
           return std::make_tuple(atStart, mid, later); };
       auto [a1, m1, l1] = far(FactionId::Pact, FactionId::Sankofa);
       CHECK(a1 && !l1, "Pact recon reveals far enemies, for a while");
-      auto [a2, m2, l2] = far(FactionId::Sankofa, FactionId::Khalif);
+      auto [a2, m2, l2] = far(FactionId::Sankofa, FactionId::Tahaluf);
       CHECK(!a2 && m2 && !l2, "others see within sensor range only");
       auto [a3, m3, l3] = far(FactionId::Sankofa, FactionId::Tianxia);
       CHECK(!m3, "a Tianxia jammer is hidden at mid range");
@@ -208,7 +208,7 @@ int main() {
     // gunships: fly in and shoot; SAMs bring them down
     { BattleConfig cfg; cfg.player = newCampaign(FactionId::Pact).design; cfg.player.mounts.clear();
       setMount(cfg.player, 0, "sam"); setMount(cfg.player, 1, "sam");
-      cfg.enemyFaction = (int)FactionId::Khalif; cfg.enemyCount = 1; cfg.gunships = 1; cfg.budget = false; cfg.seed = 4;
+      cfg.enemyFaction = (int)FactionId::Tahaluf; cfg.enemyCount = 1; cfg.gunships = 1; cfg.budget = false; cfg.seed = 4;
       Battle b; b.init(cfg); b.autopilot = true;
       CHECK(b.gunships.size() == 1, "a gunship");
       b.mechs[1].x = 240; b.mechs[1].z = 240;

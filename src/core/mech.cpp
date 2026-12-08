@@ -76,7 +76,7 @@ int defaultSize(int l) { static const int m[CHASSIS_COUNT] = {0, 0, 1, 2, 3}; re
 
 // ====================================================================== weapons
 // damage is per projectile; a volley is count projectiles. dps = damage*count/cooldown. Placeholder numbers.
-static constexpr unsigned F_TX = FAC(FactionId::Tianxia), F_KH = FAC(FactionId::Khalif), F_PA = FAC(FactionId::Pact),
+static constexpr unsigned F_TX = FAC(FactionId::Tianxia), F_TA = FAC(FactionId::Tahaluf), F_PA = FAC(FactionId::Pact),
                           F_SA = FAC(FactionId::Sankofa), F_GC = FAC(FactionId::GranColombia), F_EM = FAC(FactionId::Empire);
 static constexpr unsigned ALL = ALL_FACTIONS;
 static const std::vector<WeaponDef> WEAPONS = {
@@ -86,7 +86,7 @@ static const std::vector<WeaponDef> WEAPONS = {
  {"mg","Heavy Machine Gun","Machine guns","Light secondary weapon. Rapid fire, short range; it can also hit aircraft.",
    0,FireKind::Bullet, 0.5f,0.3f,0.6f, 3.5f,1,0.10f,150,480,1.4f,0,-1,0,6, 1,true,ALL,0,{1.0f,0.85f,0.4f}},
  {"ac35","35 mm Autocannon","Autocannons","The basic autocannon: fast shells, reasonable range, never overheats.",
-   1,FireKind::Bullet, 2.5f,0.8f,1.8f, 14,1,0.45f,300,540,0.8f,0,-1,0,18, 1,true,F_TX|F_KH|F_SA|F_GC,0,{1.0f,0.9f,0.5f}},
+   1,FireKind::Bullet, 2.5f,0.8f,1.8f, 14,1,0.45f,300,540,0.8f,0,-1,0,18, 1,true,F_TX|F_TA|F_SA|F_GC,0,{1.0f,0.9f,0.5f}},
  {"rotary30","R-30 Rotary Cannon","Autocannons","The Brussels Pact's autocannon: a seven-barrel rotary gun that hoses a target with "
    "light shells. Wide spread, huge rate of fire.",
    1,FireKind::Bullet, 3.2f,1.0f,0.35f, 3.2f,1,0.08f,260,600,1.8f,0,-1,0,24, 1,true,F_PA,0,{1.0f,0.85f,0.35f}},
@@ -100,9 +100,9 @@ static const std::vector<WeaponDef> WEAPONS = {
  {"sam","SAM Launcher","SAM","Two surface-to-air missiles that hunt aircraft. Useless against walkers.",
    0,FireKind::Sam, 0.8f,0.2f,1.0f, 45,2,6.0f,450,220,2.0f,3.0f,10,3.5f,14, 1,true,ALL,0,{0.9f,0.95f,1.0f}},
  {"atgm","ATGM Launcher","ATGM","A guided anti-tank missile. Slow to arrive, but it hits hard and follows its target.",
-   1,FireKind::Missile, 2.2f,0.4f,3.0f, 70,1,5.0f,520,150,1.0f,0,14,1.4f,26, 1,true,ALL & ~F_KH,0,{0.9f,0.9f,0.9f}},
- {"saqr","Saqr ATGM","ATGM","The Falcon: T'khalif's own guided missile. Faster, harder-hitting and more agile than any other ATGM.",
-   1,FireKind::Missile, 2.2f,0.4f,3.0f, 100,1,3.8f,600,200,0.8f,0,20,2.2f,32, 1,true,F_KH,0,{0.95f,0.95f,0.8f}},
+   1,FireKind::Missile, 2.2f,0.4f,3.0f, 70,1,5.0f,520,150,1.0f,0,14,1.4f,26, 1,true,ALL & ~F_TA,0,{0.9f,0.9f,0.9f}},
+ {"saqr","Saqr ATGM","ATGM","The Falcon: Tahaluf's own guided missile. Faster, harder-hitting and more agile than any other ATGM.",
+   1,FireKind::Missile, 2.2f,0.4f,3.0f, 100,1,3.8f,600,200,0.8f,0,20,2.2f,32, 1,true,F_TA,0,{0.95f,0.95f,0.8f}},
  {"gl40","40 mm Grenade Launcher","Grenade launchers","Lobs explosive grenades in a low arc over cover. Short range, area damage.",
    0,FireKind::Grenade, 1.2f,0.2f,1.2f, 12,1,0.7f,180,85,2.0f,4.0f,60,0,10, 1,false,ALL,0,{1.0f,0.75f,0.35f}},
  {"ram","Hydraulic Ram","Melee","A piston-driven ram for close quarters. Enormous damage, if you can get within ten metres.",
@@ -117,7 +117,7 @@ static const std::vector<WeaponDef> WEAPONS = {
  {"c120","120 mm Smoothbore","Tank cannons","A 120 mm smoothbore: one of the hardest-hitting guns a walker can carry.",
    2,FireKind::Bullet, 7.0f,1.5f,4.5f, 105,1,2.4f,520,820,0.3f,0,-1,0,60, 2,false,F_PA|F_EM,0,{1.0f,0.9f,0.4f}},
  {"c125","125 mm Gun","Tank cannons","A 125 mm smoothbore with an autoloader. Heavy shells at a steady rate.",
-   2,FireKind::Bullet, 7.2f,1.5f,4.5f, 110,1,2.6f,500,780,0.35f,0,-1,0,58, 2,false,F_TX|F_KH|F_SA,0,{1.0f,0.9f,0.4f}},
+   2,FireKind::Bullet, 7.2f,1.5f,4.5f, 110,1,2.6f,500,780,0.35f,0,-1,0,58, 2,false,F_TX|F_TA|F_SA,0,{1.0f,0.9f,0.4f}},
  // ---- tier 3
  {"howitzer","155 mm Howitzer","Artillery","Lobs a heavy shell in a high arc. Big splash. Cannot hit anything closer than 60 m.",
    2,FireKind::Artillery, 6.0f,0.8f,6.0f, 95,1,4.0f,650,170,0.8f,9.0f,20,0,50, 3,false,ALL,0,{1.0f,0.6f,0.2f}},
@@ -140,8 +140,8 @@ static const std::vector<WeaponDef> WEAPONS = {
  {"plasma","Plasma Projector","Plasma","Sankofa's endgame: a bolt of plasma that bursts, sets everything around it alight and "
    "heats walkers through their armour.",
    2,FireKind::Plasma, 5.5f,6.0f,20.0f, 80,1,2.4f,380,320,0.5f,5.0f,-1,0,75, 4,false,F_SA,2.5f,{0.6f,1.0f,0.4f}},
- {"saqr_salvo","Saqr Salvo Launcher","ATGM","Four Saqr missiles at once. (Placeholder for T'khalif's missile specialization.)",
-   2,FireKind::Missile, 5.5f,0.8f,7.0f, 85,4,7.0f,650,200,2.0f,0,10,2.2f,85, 4,false,F_KH,0,{0.95f,0.95f,0.8f}},
+ {"saqr_salvo","Saqr Salvo Launcher","ATGM","Four Saqr missiles at once. (Placeholder for Tahaluf's missile specialization.)",
+   2,FireKind::Missile, 5.5f,0.8f,7.0f, 85,4,7.0f,650,200,2.0f,0,10,2.2f,85, 4,false,F_TA,0,{0.95f,0.95f,0.8f}},
 };
 const std::vector<WeaponDef>& weaponList() { return WEAPONS; }
 const WeaponDef* findWeapon(const std::string& id) {

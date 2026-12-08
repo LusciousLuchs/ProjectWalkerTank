@@ -64,12 +64,12 @@ const char* objectiveName(Objective o) {
 
 std::vector<Operation> operations(FactionId f) {
     static const int RIVALS[FACTION_COUNT][5] = {
-        {(int)FactionId::Empire, (int)FactionId::Khalif, (int)FactionId::Pact, (int)FactionId::Sankofa, (int)FactionId::GranColombia},
+        {(int)FactionId::Empire, (int)FactionId::Tahaluf, (int)FactionId::Pact, (int)FactionId::Sankofa, (int)FactionId::GranColombia},
         {(int)FactionId::Sankofa, (int)FactionId::Tianxia, (int)FactionId::Pact, (int)FactionId::Empire, (int)FactionId::GranColombia},
-        {(int)FactionId::Khalif, (int)FactionId::Tianxia, (int)FactionId::GranColombia, (int)FactionId::Sankofa, (int)FactionId::Empire},
-        {(int)FactionId::Khalif, (int)FactionId::Pact, (int)FactionId::GranColombia, (int)FactionId::Tianxia, (int)FactionId::Empire},
-        {(int)FactionId::Pact, (int)FactionId::Sankofa, (int)FactionId::Empire, (int)FactionId::Khalif, (int)FactionId::Tianxia},
-        {(int)FactionId::Tianxia, (int)FactionId::Pact, (int)FactionId::GranColombia, (int)FactionId::Khalif, (int)FactionId::Sankofa}};
+        {(int)FactionId::Tahaluf, (int)FactionId::Tianxia, (int)FactionId::GranColombia, (int)FactionId::Sankofa, (int)FactionId::Empire},
+        {(int)FactionId::Tahaluf, (int)FactionId::Pact, (int)FactionId::GranColombia, (int)FactionId::Tianxia, (int)FactionId::Empire},
+        {(int)FactionId::Pact, (int)FactionId::Sankofa, (int)FactionId::Empire, (int)FactionId::Tahaluf, (int)FactionId::Tianxia},
+        {(int)FactionId::Tianxia, (int)FactionId::Pact, (int)FactionId::GranColombia, (int)FactionId::Tahaluf, (int)FactionId::Sankofa}};
     static const char* NAMES[FACTION_COUNT][12] = {
         {"Jade Gate","Red Lantern","Iron Silk","Thunder Ridge","Golden Crane","Black Tortoise","Azure Dragon","White Tiger","Vermilion Bird","Heavenly Mandate","Ten Thousand Li","Great Harmony"},
         {"Falcon's Eye","Crescent Dawn","Sandstorm","Burning Wind","Desert Lance","Dune Shield","Oasis","Scimitar","Night Caravan","Sirocco","Minaret","Full Crescent"},

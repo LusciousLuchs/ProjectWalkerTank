@@ -28,15 +28,15 @@ See README.md for the feature list, controls, build commands and source layout.
   (4, provisional), campaign stories and mission structure (12 operations per faction, 3 per front, is ours), Tianxia's
   endgame, Pact laser timing (we put the Lance at tier 4), the Empire's starter (25 mm chain gun) and shield timing
   (tier 2), Hawaii, Gran Colombia charged shot vs shields, Sankofa thermal values and their tier 3 (thermite is ours),
-  T'khalif tier 4 (the Saqr salvo is ours), artillery tier (we put mortars at 2, the howitzer at 3), research costs.
+  Tahaluf tier 4 (the Saqr salvo is ours), artillery tier (we put mortars at 2, the howitzer at 3), research costs.
 - Faction names (the owner's choices): **The Brussels Pact** ("Pact"), **The Tianxia Compact** ("Tianxia"),
-  **Confederación de Gran Colombia** ("Gran Colombia"), **The Sankofa League** ("Sankofa"), **T'khalif al Hilal**
-  (from the workbook; was "Tahaluf Alhilal"), **The Grand Empire of the Rising Sun** ("Empire", from the workbook).
+  **Confederación de Gran Colombia** ("Gran Colombia"), **The Sankofa League** ("Sankofa"), **Tahaluf Alhilal**
+  ("Tahaluf"; the owner kept this name over the workbook's "T'khalif al Hilal"), **The Grand Empire of the Rising Sun** ("Empire", from the workbook).
 - Parked earlier owner calls (from before the workbook and the reset): the Sankofa League as the lowest tech and cheapest
   faction. Ask before bringing it back.
 - Faction traits in battle (factions.hpp `Trait`): Pact recon (all enemies on sensors for the first 30 s); Tianxia
   jamming (seen only within 160 m or 2.5 s after firing; missiles at them steer at half rate); Sankofa fires (walkers of
-  other teams inside burn and heat; fires don't stack); Gran Colombia kinetic only; T'khalif missiles; Empire shields.
+  other teams inside burn and heat; fires don't stack); Gran Colombia kinetic only; Tahaluf missiles; Empire shields.
 
 **Balance reset (Dec 2026, the owner: "we're gonna change up the balance, so remove all strengths and weaknesses for
 now").** Every faction has the neutral TechProfile (all x1, no field repairs, no exploding reactors, no orbital or air
