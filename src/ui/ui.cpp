@@ -3,6 +3,7 @@
 #include <string>
 #include <algorithm>
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "raylib.h"
 #include "game.hpp"
 #include "paths.hpp"
@@ -11,46 +12,132 @@
 
 static ImU32 col32(Col c, float a = 1) { return IM_COL32((int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255), (int)(a * 255)); }
 static ImVec4 vec4(const float* c, float a = 1) { return ImVec4(c[0], c[1], c[2], a); }
-static const ImVec4 AMBER = ImVec4(0.96f, 0.72f, 0.20f, 1);
+// the look: dark glass panels with a cyan edge (chrome, titles) and gold for what matters (names, rewards, warnings)
+static const ImVec4 AMBER = ImVec4(1.00f, 0.78f, 0.30f, 1);
+static const ImVec4 CYAN = ImVec4(0.38f, 0.86f, 1.00f, 1);
+static const ImVec4 TRAIT = ImVec4(0.55f, 0.90f, 0.98f, 1);
 static const char* SIZE_TAG[3] = {"S", "M", "L"};
+static ImU32 cyan(float a) { return ImGui::GetColorU32(ImVec4(CYAN.x, CYAN.y, CYAN.z, a)); }
 
+// Fonts (embedded, SIL Open Font License, licenses/): Exo 2 for text, Orbitron for titles. ImGui 1.92 draws each size
+// sharp, so text is scaled with style.FontScaleMain (main.cpp), never stretched from a small bitmap.
+#include "fonts.inc"
+static ImFont *fBody = nullptr, *fBold = nullptr, *fTitle = nullptr;
+static const float BODY = 17;
+static ImFont* addFont(const unsigned char* data, int n) {
+    ImFontConfig cfg; cfg.FontDataOwnedByAtlas = false; cfg.OversampleH = 2;
+    return ImGui::GetIO().Fonts->AddFontFromMemoryTTF((void*)data, n, BODY, &cfg);
+}
 void uiSetup() {
+    ImGuiIO& io = ImGui::GetIO();
+    io.Fonts->Clear();
+    fBody = addFont(FONT_EXO2_MEDIUM, sizeof FONT_EXO2_MEDIUM);
+    fBold = addFont(FONT_EXO2_SEMIBOLD, sizeof FONT_EXO2_SEMIBOLD);
+    fTitle = addFont(FONT_ORBITRON, sizeof FONT_ORBITRON);
+    io.FontDefault = fBody;
     ImGuiStyle& s = ImGui::GetStyle();
     ImGui::StyleColorsDark();
-    s.WindowRounding = 4; s.FrameRounding = 3; s.GrabRounding = 3; s.ChildRounding = 3; s.TabRounding = 3;
-    s.WindowBorderSize = 1; s.FrameBorderSize = 0; s.ItemSpacing = ImVec2(8, 6); s.WindowPadding = ImVec2(12, 10);
+    s.FontSizeBase = BODY;
+    s.WindowRounding = 0; s.FrameRounding = 1; s.GrabRounding = 1; s.ChildRounding = 0; s.TabRounding = 0; s.PopupRounding = 0;
+    s.ScrollbarRounding = 0; s.ScrollbarSize = 10;
+    s.WindowBorderSize = 1; s.FrameBorderSize = 1; s.ChildBorderSize = 1; s.TabBorderSize = 0;
+    s.ItemSpacing = ImVec2(8, 6); s.WindowPadding = ImVec2(14, 12); s.FramePadding = ImVec2(8, 4);
+    s.WindowTitleAlign = ImVec2(0.0f, 0.5f); s.SeparatorTextBorderSize = 1;
     ImVec4* c = s.Colors;
-    c[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.08f, 0.10f, 0.93f);
-    c[ImGuiCol_ChildBg] = ImVec4(0.10f, 0.11f, 0.14f, 1);
-    c[ImGuiCol_Border] = ImVec4(0.25f, 0.27f, 0.32f, 1);
-    c[ImGuiCol_FrameBg] = ImVec4(0.14f, 0.15f, 0.19f, 1);
-    c[ImGuiCol_FrameBgHovered] = ImVec4(0.20f, 0.22f, 0.27f, 1);
-    c[ImGuiCol_Button] = ImVec4(0.18f, 0.20f, 0.25f, 1);
-    c[ImGuiCol_ButtonHovered] = ImVec4(0.55f, 0.40f, 0.10f, 1);
-    c[ImGuiCol_ButtonActive] = ImVec4(0.85f, 0.62f, 0.15f, 1);
-    c[ImGuiCol_Header] = ImVec4(0.30f, 0.23f, 0.08f, 1);
-    c[ImGuiCol_HeaderHovered] = ImVec4(0.48f, 0.36f, 0.10f, 1);
-    c[ImGuiCol_HeaderActive] = ImVec4(0.65f, 0.48f, 0.12f, 1);
-    c[ImGuiCol_Tab] = ImVec4(0.12f, 0.13f, 0.17f, 1);
-    c[ImGuiCol_TabHovered] = ImVec4(0.55f, 0.40f, 0.10f, 1);
-    c[ImGuiCol_TabActive] = ImVec4(0.45f, 0.33f, 0.08f, 1);
-    c[ImGuiCol_CheckMark] = AMBER;
-    c[ImGuiCol_SliderGrab] = AMBER;
-    c[ImGuiCol_SliderGrabActive] = ImVec4(1, 0.85f, 0.4f, 1);
-    c[ImGuiCol_TitleBg] = ImVec4(0.07f, 0.08f, 0.10f, 1);
-    c[ImGuiCol_TitleBgActive] = ImVec4(0.14f, 0.12f, 0.06f, 1);
+    c[ImGuiCol_Text] = ImVec4(0.88f, 0.94f, 0.97f, 1);
+    c[ImGuiCol_TextDisabled] = ImVec4(0.50f, 0.62f, 0.70f, 1);
+    c[ImGuiCol_WindowBg] = ImVec4(0.025f, 0.05f, 0.075f, 0.88f);
+    c[ImGuiCol_ChildBg] = ImVec4(0.04f, 0.08f, 0.11f, 0.85f);
+    c[ImGuiCol_PopupBg] = ImVec4(0.03f, 0.06f, 0.09f, 0.97f);
+    c[ImGuiCol_Border] = ImVec4(0.30f, 0.72f, 0.92f, 0.38f);
+    c[ImGuiCol_Separator] = ImVec4(0.30f, 0.72f, 0.92f, 0.30f);
+    c[ImGuiCol_FrameBg] = ImVec4(0.05f, 0.11f, 0.15f, 1);
+    c[ImGuiCol_FrameBgHovered] = ImVec4(0.08f, 0.20f, 0.27f, 1);
+    c[ImGuiCol_FrameBgActive] = ImVec4(0.10f, 0.28f, 0.36f, 1);
+    c[ImGuiCol_Button] = ImVec4(0.06f, 0.15f, 0.20f, 1);
+    c[ImGuiCol_ButtonHovered] = ImVec4(0.10f, 0.33f, 0.43f, 1);
+    c[ImGuiCol_ButtonActive] = ImVec4(0.18f, 0.58f, 0.74f, 1);
+    c[ImGuiCol_Header] = ImVec4(0.09f, 0.26f, 0.34f, 1);
+    c[ImGuiCol_HeaderHovered] = ImVec4(0.12f, 0.36f, 0.47f, 1);
+    c[ImGuiCol_HeaderActive] = ImVec4(0.18f, 0.52f, 0.66f, 1);
+    c[ImGuiCol_Tab] = ImVec4(0.04f, 0.10f, 0.14f, 1);
+    c[ImGuiCol_TabHovered] = ImVec4(0.12f, 0.36f, 0.47f, 1);
+    c[ImGuiCol_TabSelected] = ImVec4(0.10f, 0.30f, 0.40f, 1);
+    c[ImGuiCol_TabSelectedOverline] = CYAN;
+    c[ImGuiCol_CheckMark] = CYAN;
+    c[ImGuiCol_SliderGrab] = CYAN;
+    c[ImGuiCol_SliderGrabActive] = ImVec4(0.75f, 0.95f, 1, 1);
+    c[ImGuiCol_TitleBg] = ImVec4(0.03f, 0.07f, 0.10f, 0.95f);
+    c[ImGuiCol_TitleBgActive] = ImVec4(0.05f, 0.14f, 0.19f, 0.95f);
+    c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0.2f);
+    c[ImGuiCol_ScrollbarGrab] = ImVec4(0.20f, 0.45f, 0.56f, 0.8f);
+    c[ImGuiCol_PlotHistogram] = CYAN;
+}
+
+// a panel whose title bar is in the title font
+static bool beginPanel(const char* name, bool* open, ImGuiWindowFlags f) {
+    ImGui::PushFont(fTitle, 14); bool r = ImGui::Begin(name, open, f); ImGui::PopFont(); return r;
+}
+// text in a font and size of its own (titles)
+static void fontText(ImFont* f, float size, ImVec4 col, const char* t, float centreIn = 0) {
+    ImGui::PushFont(f, size);
+    if (centreIn > 0) ImGui::SetCursorPosX((centreIn - ImGui::CalcTextSize(t).x) * 0.5f);
+    ImGui::PushStyleColor(ImGuiCol_Text, col); ImGui::TextUnformatted(t); ImGui::PopStyleColor();
+    ImGui::PopFont();
+}
+// every panel gets a lit top edge and corner brackets, drawn after the screen's windows (before ImGui renders)
+static void decorateWindows() {
+    for (ImGuiWindow* w : ImGui::GetCurrentContext()->Windows) {
+        if (!w->Active || w->Hidden || (w->Flags & (ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_ChildWindow))) continue;
+        if (w->Flags & ImGuiWindowFlags_Popup) continue;
+        ImDrawList* dl = w->DrawList;
+        ImVec2 a = w->Pos, b = ImVec2(w->Pos.x + w->Size.x, w->Pos.y + w->Size.y);
+        dl->PushClipRect(a, b, false);
+        float L = std::min(18.0f, w->Size.x * 0.2f);
+        ImU32 hi = cyan(0.95f);
+        dl->AddRectFilledMultiColor(a, ImVec2(b.x, a.y + 26), cyan(0.10f), cyan(0.10f), cyan(0), cyan(0));
+        dl->AddLine(ImVec2(a.x, a.y + 0.5f), ImVec2(b.x, a.y + 0.5f), cyan(0.55f), 1);
+        auto corner = [&](ImVec2 p, float sx, float sy) {
+            dl->AddLine(p, ImVec2(p.x + sx * L, p.y), hi, 2); dl->AddLine(p, ImVec2(p.x, p.y + sy * L), hi, 2);
+        };
+        corner(ImVec2(a.x + 1, a.y + 1), 1, 1); corner(ImVec2(b.x - 1, a.y + 1), -1, 1);
+        corner(ImVec2(a.x + 1, b.y - 1), 1, -1); corner(ImVec2(b.x - 1, b.y - 1), -1, -1);
+        dl->PopClipRect();
+    }
 }
 
 // ---------------------------------------------------------------- widgets
+static void shadowText(ImDrawList* dl, ImVec2 at, ImU32 col, const char* t) {
+    dl->AddText(ImVec2(at.x + 1, at.y + 1), IM_COL32(0, 0, 0, 170), t); dl->AddText(at, col, t);
+}
+// a HUD gauge: the label, then a segmented bar with a bright leading edge and the value over its right end
 static void bar(const char* label, float frac, const char* text, ImVec4 col, float width = -1) {
+    frac = std::clamp(frac, 0.0f, 1.0f);
     ImGui::TextUnformatted(label);
-    ImGui::SameLine(88);
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, col);
-    ImGui::ProgressBar(std::clamp(frac, 0.0f, 1.0f), ImVec2(width < 0 ? -1 : width, 16), text);
-    ImGui::PopStyleColor();
+    ImGui::SameLine(96);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    float h = ImGui::GetFontSize() + 2, w = width < 0 ? ImGui::GetContentRegionAvail().x : width;
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    p.y += (ImGui::GetTextLineHeight() - h) * 0.5f;
+    ImVec2 q(p.x + w, p.y + h);
+    dl->AddRectFilled(p, q, IM_COL32(4, 12, 18, 200));
+    float fx = p.x + 2 + (w - 4) * frac;
+    ImU32 c = ImGui::GetColorU32(col), cd = ImGui::GetColorU32(ImVec4(col.x * 0.55f, col.y * 0.55f, col.z * 0.55f, 0.9f));
+    for (float x = p.x + 2; x < fx; x += 6) dl->AddRectFilledMultiColor(ImVec2(x, p.y + 2), ImVec2(std::min(x + 4, fx), q.y - 2), c, c, cd, cd);
+    if (frac > 0.01f) dl->AddRectFilled(ImVec2(fx - 1.5f, p.y + 1), ImVec2(fx, q.y - 1), IM_COL32(255, 255, 255, 150));
+    dl->AddRect(p, q, ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, 0.45f)));
+    ImVec2 ts = ImGui::CalcTextSize(text);
+    shadowText(dl, ImVec2(q.x - ts.x - 6, p.y + (h - ts.y) * 0.5f), IM_COL32(240, 248, 252, 255), text);
+    ImGui::Dummy(ImVec2(w, ImGui::GetTextLineHeight()));
 }
 static bool bigButton(const char* label, float w = 220, float h = 44) { return ImGui::Button(label, ImVec2(w, h)); }
-static void title(const char* t) { ImGui::PushStyleColor(ImGuiCol_Text, AMBER); ImGui::TextUnformatted(t); ImGui::PopStyleColor(); ImGui::Separator(); }
+static void title(const char* t) {
+    ImGui::Spacing();
+    fontText(fTitle, 14, CYAN, t);
+    ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x;
+    ImGui::GetWindowDrawList()->AddRectFilledMultiColor(p, ImVec2(p.x + w, p.y + 1), cyan(0.7f), cyan(0), cyan(0), cyan(0.7f));
+    ImGui::Dummy(ImVec2(0, 4));
+}
 
 static void positionPanel(float x, float y, float w, float h) {
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
@@ -64,16 +151,18 @@ static void drawMenu() {
     float W = (float)G.screenW, H = (float)G.screenH;
     positionPanel(W * 0.5f - 280, H * 0.5f - 220, 560, 460);
     ImGui::Begin("##menu", nullptr, CLEAR);
-    ImGui::SetWindowFontScale(3.0f);
-    ImGui::PushStyleColor(ImGuiCol_Text, AMBER);
-    ImGui::SetCursorPosX((560 - ImGui::CalcTextSize("PROJECT WALKER").x) * 0.5f);
-    ImGui::TextUnformatted("PROJECT WALKER");
-    ImGui::PopStyleColor();
-    ImGui::SetWindowFontScale(1.2f);
-    const char* sub = "Design the machine. Pick your side. Take the field.";
-    ImGui::SetCursorPosX((560 - ImGui::CalcTextSize(sub).x) * 0.5f);
-    ImGui::TextUnformatted(sub);
-    ImGui::SetWindowFontScale(1.0f);
+    {   // the name with a soft glow behind it
+        ImGui::PushFont(fTitle, 50);
+        const char* nm = "PROJECT WALKER";
+        ImVec2 sz = ImGui::CalcTextSize(nm), wp = ImGui::GetWindowPos();
+        ImVec2 at(wp.x + (560 - sz.x) * 0.5f, ImGui::GetCursorScreenPos().y);
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        for (int i = 0; i < 8; i++) { float a = i * 0.785f; dl->AddText(ImVec2(at.x + std::cos(a) * 3, at.y + std::sin(a) * 3), cyan(0.08f), nm); }
+        dl->AddText(at, ImGui::GetColorU32(ImVec4(0.85f, 0.97f, 1, 1)), nm);
+        ImGui::Dummy(ImVec2(0, sz.y));
+        ImGui::PopFont();
+    }
+    fontText(fBody, 20, ImVec4(0.62f, 0.78f, 0.86f, 1), "Design the machine. Pick your side. Take the field.", 560);
     ImGui::Dummy(ImVec2(0, 40));
     float bx = (560 - 260) * 0.5f;
     ImGui::SetCursorPosX(bx); if (bigButton("Campaign", 260, 50)) G.mode = Mode::CampPick;
@@ -114,9 +203,7 @@ static bool forcedUpdateScreen() {
     ImGui::SetNextWindowPos(ImVec2(W / 2, H / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(460, 0));
     ImGui::Begin("##forcedupdate", nullptr, PANEL | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize);
-    ImGui::SetWindowFontScale(1.4f);
-    ImGui::TextColored(AMBER, "%s", checking ? "Checking for updates" : "Updating Project Walker");
-    ImGui::SetWindowFontScale(1.0f);
+    fontText(fTitle, 20, CYAN, checking ? "Checking for updates" : "Updating Project Walker");
     if (checking) ImGui::TextDisabled("One moment...");
     else if (u.state == update::State::Downloading) ImGui::Text("Downloading %s...", u.latest.c_str());
     else if (u.state == update::State::Installing) ImGui::Text("Installing %s...", u.latest.c_str());
@@ -162,7 +249,7 @@ static void factionCard(const Faction& f, bool campaign) {
     ImGui::TextWrapped("%s", f.region); ImGui::TextWrapped("\"%s\"", f.tagline);
     ImGui::PopStyleColor();
     ImGui::Spacing();
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.95f, 1)); ImGui::TextWrapped("%s", f.traitName); ImGui::PopStyleColor();
+    ImGui::PushStyleColor(ImGuiCol_Text, TRAIT); ImGui::TextWrapped("%s", f.traitName); ImGui::PopStyleColor();
     ImGui::TextWrapped("%s", f.traitDesc);
     std::string own = ownEquipment((int)f.id);
     if (!own.empty()) { ImGui::Spacing(); ImGui::TextDisabled("Only they build:"); ImGui::TextWrapped("%s", own.c_str()); }
@@ -177,7 +264,7 @@ static void factionCard(const Faction& f, bool campaign) {
 static void drawPick() {
     float W = (float)G.screenW, H = (float)G.screenH;
     positionPanel(10, 10, W - 20, H - 20);
-    ImGui::Begin("Sandbox: choose a faction", nullptr, PANEL);
+    beginPanel("Sandbox: choose a faction", nullptr, PANEL);
     ImGui::TextDisabled("Everything is unlocked here: any frame, any weapon, any mix. The faction sets your colours and who you are.");
     float cw = (W - 20 - 24 - (FACTION_COUNT - 1) * 8) / FACTION_COUNT;
     for (int i = 0; i < FACTION_COUNT; i++) {
@@ -200,7 +287,7 @@ static void drawPick() {
 static void drawCampPick() {
     float W = (float)G.screenW, H = (float)G.screenH;
     positionPanel(10, 10, W - 20, H - 20);
-    ImGui::Begin("Campaign: choose your side", nullptr, PANEL);
+    beginPanel("Campaign: choose your side", nullptr, PANEL);
     ImGui::TextDisabled("Six powers, no allies. You start with a biped and the basic kit; win operations to earn research points, "
                         "research new frames and weapons, and the enemy keeps pace.");
     float cw = (W - 20 - 24 - (FACTION_COUNT - 1) * 8) / FACTION_COUNT;
@@ -237,7 +324,7 @@ static void weaponTooltip(const WeaponDef& w) {
     ImGui::TextWrapped("%s", w.desc);
     ImGui::Text("Damage %.0f%s   Cycle %.1fs   Range %.0fm", w.damage, w.count > 1 ? (" x" + std::to_string(w.count)).c_str() : "", w.cooldown, w.range);
     ImGui::Text("Heat %.0f   %.1f t   [%s slot]%s", w.heat, w.mass, SIZE_TAG[w.size], w.fire > 0 ? "   Sets fires" : "");
-    if (w.seeker > 0) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "Its own radar finds stealth aircraft within %.0f m", w.seeker);
+    if (w.seeker > 0) ImGui::TextColored(TRAIT, "Its own radar finds stealth aircraft within %.0f m", w.seeker);
     ImGui::PopTextWrapPos(); ImGui::EndTooltip();
 }
 
@@ -260,7 +347,7 @@ static void hubOperations(float panelH) {
     ImGui::SameLine();
     ImGui::BeginChild("brief", ImVec2(0, panelH - 60), true);
     const Operation& o = ops[std::clamp(G.op, 0, (int)ops.size() - 1)];
-    ImGui::SetWindowFontScale(1.3f); ImGui::TextColored(AMBER, "%s", o.name.c_str()); ImGui::SetWindowFontScale(1.0f);
+    fontText(fBold, 23, AMBER, o.name.c_str());
     ImGui::TextDisabled("%s  -  front %d  -  %s", o.theater.c_str(), o.tier, objectiveName(o.objective));
     ImGui::Separator();
     ImGui::TextWrapped("%s", o.brief.c_str());
@@ -380,7 +467,7 @@ static void drawCampHub() {
 static void drawCodex() {
     float W = (float)G.screenW, H = (float)G.screenH;
     positionPanel(10, 10, W - 20, H - 20);
-    ImGui::Begin("Codex", nullptr, PANEL);
+    beginPanel("Codex", nullptr, PANEL);
     if (ImGui::Button("Back")) G.mode = Mode::Menu;
     ImGui::SameLine(); ImGui::TextDisabled("  The world, the machines and the guns.");
     if (ImGui::BeginTabBar("codex")) {
@@ -391,7 +478,7 @@ static void drawCodex() {
                 if (ImGui::CollapsingHeader(f.name, ImGuiTreeNodeFlags_DefaultOpen)) {
                     ImGui::TextDisabled("%s", f.region);
                     ImGui::TextWrapped("%s", f.lore);
-                    ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s:", f.traitName); ImGui::SameLine(); ImGui::TextWrapped("%s", f.traitDesc);
+                    ImGui::TextColored(TRAIT, "%s:", f.traitName); ImGui::SameLine(); ImGui::TextWrapped("%s", f.traitDesc);
                     std::string own = ownEquipment(i);
                     if (!own.empty()) ImGui::TextDisabled("Only they build: %s", own.c_str());
                     // only what differs from the baseline
@@ -714,7 +801,7 @@ static void drawHangar() {
     ImGui::End();
 
     positionPanel(10, 52, 380, H - 62);
-    ImGui::Begin("Workshop", nullptr, PANEL);
+    beginPanel("Workshop", nullptr, PANEL);
     if (ImGui::BeginTabBar("tabs")) {
         if (ImGui::BeginTabItem("Chassis")) { tabChassis(d); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Arms")) { tabArms(d); ImGui::EndTabItem(); }
@@ -726,7 +813,7 @@ static void drawHangar() {
     ImGui::End();
 
     positionPanel(W - 340, 52, 330, H - 62);
-    ImGui::Begin("Status", nullptr, PANEL);
+    beginPanel("Status", nullptr, PANEL);
     statsPanel(d);
     ImGui::End();
 
@@ -742,7 +829,7 @@ static void drawHangar() {
 static void drawSetup() {
     float W = (float)G.screenW, H = (float)G.screenH;
     positionPanel(W * 0.5f - 270, H * 0.5f - 340, 540, 680);
-    ImGui::Begin("Deploy", nullptr, PANEL);
+    beginPanel("Deploy", nullptr, PANEL);
     BattleConfig& b = G.bcfg;
     ImGui::TextColored(AMBER, "Skirmish: %s vs.", G.design.name.c_str());
     ImGui::SetNextItemWidth(-1);
@@ -821,7 +908,7 @@ static void drawHud() {
         ImU32 tc = m.team == 2 ? IM_COL32(240, 160, 60, 230) : IM_COL32(230, 70, 55, 230);
         dl->AddRectFilled(ImVec2(sp.x - bw / 2, sp.y), ImVec2(sp.x - bw / 2 + bw * frac, sp.y + 5), tc);
         char t[96]; snprintf(t, sizeof t, "%s %s  %.0fm", faction(m.design.faction).shortName, m.design.name.c_str(), d);
-        dl->AddText(ImVec2(sp.x - ImGui::CalcTextSize(t).x / 2, sp.y - 16), IM_COL32(255, 200, 190, 230), t);
+        shadowText(dl, ImVec2(sp.x - ImGui::CalcTextSize(t).x / 2, sp.y - ImGui::GetFontSize() - 3), IM_COL32(255, 210, 200, 240), t);
     }
     // support units your sensors see: a bracket, a health bar and what it is
     for (auto& u : B.units) {
@@ -837,8 +924,11 @@ static void drawHud() {
         dl->AddRect(ImVec2(sp.x - bw / 2, sp.y - 8), ImVec2(sp.x + bw / 2, sp.y + 8), gc, 2, 0, 1.5f);
         dl->AddRectFilled(ImVec2(sp.x - bw / 2, sp.y + 11), ImVec2(sp.x - bw / 2 + bw * std::max(0.0f, u.hp / u.hpMax), sp.y + 14), gc);
         static const char* TAG[UNIT_KINDS] = {"TANK", "INFANTRY", "HELO", "JET"};
-        char t[48]; snprintf(t, sizeof t, "%s%s %.0fm", TAG[(int)u.kind], u.kind == UnitKind::Infantry && u.atgm ? " (ATGM)" : "", std::hypot(u.pos.x - p->x, u.pos.z - p->z));
-        dl->AddText(ImVec2(sp.x - ImGui::CalcTextSize(t).x / 2, sp.y - 24), gc, t);
+        const InfantryKit& kit = infantryKit(u.faction);
+        char t[80];
+        if (u.kind == UnitKind::Infantry) snprintf(t, sizeof t, "%s%s  %.0fm", kit.name, u.atgm ? " +heavy" : "", std::hypot(u.pos.x - p->x, u.pos.z - p->z));
+        else snprintf(t, sizeof t, "%s  %.0fm", TAG[(int)u.kind], std::hypot(u.pos.x - p->x, u.pos.z - p->z));
+        shadowText(dl, ImVec2(sp.x - ImGui::CalcTextSize(t).x / 2, sp.y - 10 - ImGui::GetFontSize()), gc, t);
     }
     // player bars
     float bx = 20, by = H - 170;
@@ -864,33 +954,57 @@ static void drawHud() {
     // the faction trait, where it shows
     const Faction& pf = faction(p->design.faction);
     float rl = B.reconLeft(0);
-    if (rl > 0) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s: every enemy marked, %.0f s", pf.traitName, rl);
-    else if (pf.trait == Trait::Jamming) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), p->revealT > 0 ? "Jamming: firing gives you away" : "Jamming: hidden beyond %.0f m", JAM_RANGE);
-    else ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.95f, 1), "%s", pf.traitName);
+    if (rl > 0) ImGui::TextColored(TRAIT, "%s: every enemy marked, %.0f s", pf.traitName, rl);
+    else if (pf.trait == Trait::Jamming) ImGui::TextColored(TRAIT, p->revealT > 0 ? "Jamming: firing gives you away" : "Jamming: hidden beyond %.0f m", JAM_RANGE);
+    else ImGui::TextColored(TRAIT, "%s", pf.traitName);
     ImGui::Text("Enemy walkers left: %d", B.liveEnemies());
     int gnd = B.liveUnits((int)UnitKind::Tank) + B.liveUnits((int)UnitKind::Infantry), air = B.liveUnits((int)UnitKind::Heli) + B.liveUnits((int)UnitKind::Jet);
     if (gnd || air) ImGui::TextDisabled("Support units: %d ground, %d air", gnd, air);
     ImGui::End();
-    // weapons
-    ImGui::SetNextWindowPos(ImVec2(W - 330, H - 40 - 22.0f * (float)p->weapons.size()));
-    ImGui::SetNextWindowSize(ImVec2(310, 12 + 22.0f * (float)p->weapons.size() + 20));
-    ImGui::Begin("##weapons", nullptr, PANEL | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
-    for (auto& w : p->weapons) {
-        float rdy = w.destroyed ? 0 : 1.0f - std::clamp(w.cooldown / std::max(0.05f, w.def->cooldown), 0.0f, 1.0f);
-        char lab[96];
-        if (w.destroyed) snprintf(lab, sizeof lab, "G%d %s  DESTROYED", w.group, w.def->name);
-        else if (w.ammo >= 0) snprintf(lab, sizeof lab, "G%d %s  [%d]", w.group, w.def->name, w.ammo);
-        else snprintf(lab, sizeof lab, "G%d %s", w.group, w.def->name);
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, w.destroyed ? ImVec4(0.4f, 0.1f, 0.1f, 1) : rdy >= 1 ? ImVec4(0.8f, 0.65f, 0.2f, 1) : ImVec4(0.35f, 0.35f, 0.4f, 1));
-        ImGui::ProgressBar(rdy, ImVec2(-1, 18), lab);
-        ImGui::PopStyleColor();
+    // weapons: a row each, its group, name and ammo, the reload under it
+    {
+        float rowH = ImGui::GetFontSize() + 12, ww = 330;
+        ImGui::SetNextWindowPos(ImVec2(W - ww - 20, H - 20), ImGuiCond_Always, ImVec2(0, 1));
+        const ImGuiStyle& st = ImGui::GetStyle();
+        ImGui::SetNextWindowSize(ImVec2(ww, st.WindowPadding.y * 2 + (rowH + st.ItemSpacing.y) * (float)p->weapons.size() - st.ItemSpacing.y));
+        ImGui::Begin("##weapons", nullptr, PANEL | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs);
+        ImDrawList* wl = ImGui::GetWindowDrawList();
+        for (auto& w : p->weapons) {
+            float rdy = w.destroyed ? 0 : 1.0f - std::clamp(w.cooldown / std::max(0.05f, w.def->cooldown), 0.0f, 1.0f);
+            bool ready = !w.destroyed && rdy >= 1 && w.ammo != 0;
+            ImVec2 o = ImGui::GetCursorScreenPos(); float cw = ImGui::GetContentRegionAvail().x;
+            ImU32 tag = w.destroyed ? IM_COL32(150, 40, 35, 255) : ready ? ImGui::GetColorU32(AMBER) : IM_COL32(70, 90, 100, 255);
+            char g[8]; snprintf(g, sizeof g, "G%d", w.group);
+            wl->AddRectFilled(o, ImVec2(o.x + 30, o.y + rowH - 8), tag);
+            wl->AddText(fBold, ImGui::GetFontSize(), ImVec2(o.x + 15 - ImGui::CalcTextSize(g).x * 0.5f, o.y + 1), IM_COL32(5, 12, 16, 255), g);
+            ImU32 tc = w.destroyed ? IM_COL32(230, 90, 80, 255) : ready ? IM_COL32(240, 248, 252, 255) : IM_COL32(150, 175, 185, 255);
+            shadowText(wl, ImVec2(o.x + 40, o.y + 1), tc, w.destroyed ? (std::string(w.def->name) + "  DESTROYED").c_str() : w.def->name);
+            if (w.ammo >= 0 && !w.destroyed) { char am[16]; snprintf(am, sizeof am, "%d", w.ammo); shadowText(wl, ImVec2(o.x + cw - ImGui::CalcTextSize(am).x, o.y + 1), w.ammo == 0 ? IM_COL32(230, 90, 80, 255) : ImGui::GetColorU32(AMBER), am); }
+            float by2 = o.y + rowH - 9;
+            wl->AddRectFilled(ImVec2(o.x + 40, by2), ImVec2(o.x + cw, by2 + 2), IM_COL32(255, 255, 255, 25));
+            wl->AddRectFilled(ImVec2(o.x + 40, by2), ImVec2(o.x + 40 + (cw - 40) * rdy, by2 + 2), ready ? ImGui::GetColorU32(AMBER) : cyan(0.8f));
+            ImGui::Dummy(ImVec2(cw, rowH));
+        }
+        ImGui::End();
     }
-    ImGui::End();
     // radar
     {
         float R = 90; ImVec2 rc(W - R - 20, R + 20);
-        dl->AddCircleFilled(rc, R, IM_COL32(8, 20, 14, 170), 40); dl->AddCircle(rc, R, IM_COL32(80, 200, 120, 200), 40, 1.5f);
-        dl->AddCircle(rc, R * 0.5f, IM_COL32(80, 200, 120, 70), 32);
+        dl->AddCircleFilled(rc, R, IM_COL32(4, 14, 20, 190), 64); dl->AddCircle(rc, R, cyan(0.8f), 64, 1.5f);
+        dl->AddCircle(rc, R * 0.5f, cyan(0.22f), 48); dl->AddCircle(rc, R + 5, cyan(0.25f), 64, 1);
+        dl->AddLine(ImVec2(rc.x - R, rc.y), ImVec2(rc.x + R, rc.y), cyan(0.12f)); dl->AddLine(ImVec2(rc.x, rc.y - R), ImVec2(rc.x, rc.y + R), cyan(0.12f));
+        for (int i = 0; i < 36; i++) {   // compass ticks round the rim, north marked
+            float a = i * 6.2831853f / 36 - G.camYaw, l = i % 9 == 0 ? 8.0f : 4.0f;
+            ImVec2 d(std::sin(a), -std::cos(a));
+            dl->AddLine(ImVec2(rc.x + d.x * (R + 5), rc.y + d.y * (R + 5)), ImVec2(rc.x + d.x * (R + 5 + l), rc.y + d.y * (R + 5 + l)), cyan(i == 0 ? 1.0f : 0.5f), i == 0 ? 2.0f : 1.0f);
+        }
+        {   // the sweep
+            float a0 = (float)GetTime() * 2.2f;
+            for (int k = 0; k < 12; k++) {
+                float a = a0 - k * 0.05f;
+                dl->AddTriangleFilled(rc, ImVec2(rc.x + std::sin(a) * R, rc.y - std::cos(a) * R), ImVec2(rc.x + std::sin(a - 0.05f) * R, rc.y - std::cos(a - 0.05f) * R), cyan(0.16f * (1 - k / 12.0f)));
+            }
+        }
         float range = SENSOR_RANGE;
         auto plot = [&](float wx, float wz, ImU32 col, float sz) {
             float dx = wx - p->x, dz = wz - p->z;
@@ -915,7 +1029,10 @@ static void drawHud() {
     // kill feed
     for (size_t i = 0; i < G.feed.size(); i++) {
         float a = std::clamp(1.0f - (G.feedAge[i] - 5.5f) / 1.5f, 0.0f, 1.0f);
-        dl->AddText(ImVec2(W - 300, 230 + 20.0f * i), IM_COL32(255, 230, 180, (int)(255 * a)), G.feed[i].c_str());
+        float y = 236 + (ImGui::GetFontSize() + 6) * i, tw = ImGui::CalcTextSize(G.feed[i].c_str()).x;
+        dl->AddRectFilled(ImVec2(W - tw - 36, y - 2), ImVec2(W - 20, y + ImGui::GetFontSize() + 2), IM_COL32(4, 12, 18, (int)(150 * a)));
+        dl->AddRectFilled(ImVec2(W - 22, y - 2), ImVec2(W - 20, y + ImGui::GetFontSize() + 2), cyan(0.9f * a));
+        dl->AddText(ImVec2(W - tw - 28, y), IM_COL32(240, 235, 215, (int)(255 * a)), G.feed[i].c_str());
     }
 }
 
@@ -928,7 +1045,7 @@ static void drawBattleOverlays() {
     if (!G.demo && B.winner < 0 && IsKeyPressed(KEY_ESCAPE)) G.paused = !G.paused;
     if (G.paused && B.winner < 0) {
         positionPanel(W * 0.5f - 150, H * 0.5f - 110, 300, 220);
-        ImGui::Begin("Paused", nullptr, PANEL);
+        beginPanel("Paused", nullptr, PANEL);
         if (bigButton("Resume", 276, 40)) G.paused = false;
         if (G.inCampaign) {
             if (bigButton("Withdraw to the operations", 276, 40)) { G.mode = Mode::CampHub; EnableCursor(); cursorFree = false; }
@@ -939,10 +1056,8 @@ static void drawBattleOverlays() {
     if (B.winner >= 0) {
         positionPanel(W * 0.5f - 230, H * 0.5f - 190, 460, 380);
         ImGui::Begin(B.winner == 0 ? "VICTORY" : "DEFEAT", nullptr, PANEL);
-        ImGui::SetWindowFontScale(1.6f);
         const char* how = B.winner != 0 ? "Your walker was lost" : (B.cfg.hold && B.liveEnemies() > 0) ? "The ground is held" : "Enemy force destroyed";
-        ImGui::TextColored(B.winner == 0 ? ImVec4(0.5f, 1, 0.5f, 1) : ImVec4(1, 0.4f, 0.3f, 1), "%s", how);
-        ImGui::SetWindowFontScale(1.0f);
+        fontText(fTitle, 24, B.winner == 0 ? ImVec4(0.5f, 1, 0.6f, 1) : ImVec4(1, 0.4f, 0.3f, 1), how);
         ImGui::Separator();
         Mech* p = B.player();
         ImGui::Text("Time        %.0f s", B.time);
@@ -981,4 +1096,5 @@ void uiFrame() {
         case Mode::Setup: drawSetup(); break;
         case Mode::Battle: drawHud(); drawBattleOverlays(); break;
     }
+    decorateWindows();
 }

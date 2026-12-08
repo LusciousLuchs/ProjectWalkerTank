@@ -6,6 +6,7 @@
 #include <sstream>
 #include "rlgl.h"
 #include "paths.hpp"
+#include "unitgfx.hpp"
 
 Game G;
 namespace fs = std::filesystem;
@@ -420,74 +421,8 @@ void Game::draw3D() {
         drawMech(m.design, vis[i], p);
     }
     drawShots(*this);
-    // aircraft: a delta-wing bomber, low-poly
-    for (auto& a : battle.aircraft) {
-        g3::reset(); g3::translate(a.pos.x, a.pos.y, a.pos.z); g3::rotY(std::atan2(a.vel.x, a.vel.z));
-        Col body = {0.45f, 0.48f, 0.52f};
-        g3::box(1.6f, 1.2f, 9, body);
-        g3::prismY({-7, -2.5f, 7, -2.5f, 0, 3.5f}, 0.3f, mulc(body, 0.9f));
-        g3::push(); g3::translate(0, 1.4f, -3.2f); g3::box(0.2f, 2.4f, 2, body); g3::pop();
-        g3::setEmissive(true); g3::push(); g3::translate(0, 0, -4.7f); g3::box(1, 0.8f, 0.4f, {1, 0.6f, 0.2f}); g3::pop(); g3::setEmissive(false);
-    }
-    // support units, in their faction's colours
-    for (auto& u : battle.units) {
-        if (!u.alive) continue;
-        const Faction& f = faction(u.faction);
-        Col pri = u.hitFlash > 0 ? Col{1, 0.6f, 0.4f} : colOf(f.primary), dark = colOf(f.secondary), acc = colOf(f.accent);
-        g3::reset(); g3::translate(u.pos.x, u.pos.y, u.pos.z);
-        switch (u.kind) {
-            case UnitKind::Tank: {   // an older main battle tank: hull, tracks, a turret with a long gun
-                g3::rotY(u.yaw);
-                Col hull = mixc(pri, {0.35f, 0.36f, 0.3f}, 0.45f);
-                for (int s = -1; s <= 1; s += 2) { g3::push(); g3::translate(s * 1.55f, 0.6f, 0); g3::box(0.9f, 1.2f, 7.2f, {0.12f, 0.12f, 0.12f}); g3::pop(); }
-                g3::push(); g3::translate(0, 1.25f, 0); g3::box(3.0f, 0.9f, 6.8f, hull); g3::pop();
-                g3::push(); g3::translate(0, 1.25f, 3.5f); g3::rotX(0.5f); g3::box(3.0f, 0.2f, 0.9f, hull); g3::pop();
-                g3::rotY(u.turret - u.yaw);
-                g3::push(); g3::translate(0, 2.05f, -0.3f); g3::frustum(1.5f, 1.15f, 0.8f, 8, mixc(hull, {1, 1, 1}, 0.06f)); g3::pop();
-                g3::push(); g3::translate(0, 2.1f, 2.9f); g3::limb(g3::toWorld({0, 0, -2.0f}), g3::toWorld({0, 0, 2.6f}), 0.14f, 0.12f, dark); g3::pop();
-                g3::push(); g3::translate(0.6f, 2.6f, -0.6f); g3::box(0.25f, 0.4f, 0.25f, acc); g3::pop();
-                break; }
-            case UnitKind::Infantry: {   // a squad: one little figure per man left, the ATGM gunner kneeling with a tube
-                int men = u.men();
-                Col uni = mixc(pri, {0.3f, 0.32f, 0.25f}, 0.55f);
-                for (int k = 0; k < men; k++) {
-                    float a = k * 2.4f + u.pos.x * 0.01f, r = 1.0f + (k % 3) * 1.1f;
-                    float bob = std::fabs(std::sin(time * 8 + k)) * 0.1f * (len3(u.vel) > 0.1f ? 1.0f : 0.0f);
-                    bool gunner = u.atgm && k == 0;
-                    g3::push(); g3::translate(std::sin(a) * r, bob, std::cos(a) * r); g3::rotY(u.yaw);
-                    float h = gunner ? 0.6f : 1.0f;
-                    g3::push(); g3::translate(0, h * 0.55f, 0); g3::box(0.45f, h * 0.9f, 0.3f, uni); g3::pop();
-                    g3::push(); g3::translate(0, h + 0.25f, 0); g3::box(0.3f, 0.3f, 0.3f, dark); g3::pop();
-                    if (gunner) { g3::push(); g3::translate(0.25f, h + 0.25f, 0); g3::limb(g3::toWorld({0, 0, -0.8f}), g3::toWorld({0, 0, 0.8f}), 0.12f, 0.12f, {0.25f, 0.27f, 0.22f}); g3::pop(); }
-                    g3::pop();
-                }
-                break; }
-            case UnitKind::Heli: {   // a stealth helicopter: faceted, dark, with stub wings of missiles
-                g3::rotY(u.yaw);
-                float bank = std::clamp(u.vel.x * std::cos(u.yaw) - u.vel.z * std::sin(u.yaw), -20.0f, 20.0f) * 0.01f;
-                g3::rotZ(bank);
-                Col body = mixc(pri, {0.16f, 0.17f, 0.19f}, 0.7f);
-                g3::push(); g3::rotY(0.785f); g3::ellipsoid(1.4f, 1.3f, 1.4f, 2, 4, body); g3::pop();
-                g3::push(); g3::translate(0, 0, 1.2f); g3::box(1.8f, 1.6f, 3.4f, body); g3::translate(0, 0.25f, 1.9f); g3::box(1.0f, 0.7f, 1.2f, {0.1f, 0.12f, 0.14f}); g3::pop();
-                g3::push(); g3::translate(0, 0.3f, -4.2f); g3::box(0.6f, 0.6f, 5.0f, body); g3::translate(0, 0.9f, -2.3f); g3::rotZ(0.4f); g3::box(0.15f, 1.6f, 1.2f, body); g3::pop();
-                g3::push(); g3::translate(0, -0.3f, 0.4f); g3::box(5.0f, 0.2f, 0.9f, body); g3::pop();
-                for (int s = -1; s <= 1; s += 2) { g3::push(); g3::translate(s * 2.2f, -0.6f, 0.4f); g3::limb(g3::toWorld({0, 0, -0.8f}), g3::toWorld({0, 0, 0.9f}), 0.18f, 0.18f, dark); g3::pop(); }
-                g3::push(); g3::translate(0, 1.4f, 0.3f); g3::box(0.35f, 0.6f, 0.35f, body); g3::translate(0, 0.35f, 0); g3::rotY(time * 22);
-                for (int k = 0; k < 2; k++) { g3::box(11, 0.07f, 0.45f, {0.12f, 0.12f, 0.12f}); g3::rotY(1.5708f); }
-                g3::pop();
-                break; }
-            case UnitKind::Jet: {    // a stealth fighter: a faceted delta with canted twin tails
-                g3::rotY(u.yaw);
-                float turn = 0;
-                g3::rotZ(turn);
-                Col body = mixc(pri, {0.22f, 0.23f, 0.26f}, 0.7f);
-                g3::prismY({0, 6.5f, 6.0f, -3.5f, 2.0f, -4.5f, -2.0f, -4.5f, -6.0f, -3.5f}, 0.35f, body);
-                g3::push(); g3::translate(0, 0.45f, 1.0f); g3::box(1.8f, 0.7f, 8.0f, body); g3::translate(0, 0.45f, 2.0f); g3::box(0.8f, 0.4f, 1.6f, {0.6f, 0.45f, 0.15f}); g3::pop();
-                for (int s = -1; s <= 1; s += 2) { g3::push(); g3::translate(s * 1.3f, 1.2f, -3.3f); g3::rotZ(-0.45f * s); g3::box(0.12f, 1.8f, 1.6f, body); g3::pop(); }
-                g3::setEmissive(true); g3::push(); g3::translate(0, 0.4f, -3.2f); g3::box(1.2f, 0.4f, 0.3f, {1, 0.55f, 0.2f}); g3::pop(); g3::setEmissive(false);
-                break; }
-        }
-    }
+    for (auto& a : battle.aircraft) drawBomber(a);
+    for (auto& u : battle.units) if (u.alive) drawUnit(u, time);
     // fires on the ground: a scorched patch
     for (auto& f : battle.fires) {
         g3::reset(); g3::translate(f.pos.x, 0.06f, f.pos.z); g3::setAlpha(0.55f); g3::setEmissive(true);

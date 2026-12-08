@@ -48,7 +48,7 @@ if(WALKER_BUILD_APP)
     ${RL}/rcore.c ${RL}/rshapes.c ${RL}/rtextures.c ${RL}/rtext.c
     ${RL}/rmodels.c ${RL}/utils.c ${RL}/raudio.c ${RL}/rglfw.c)
   target_include_directories(raylib PUBLIC ${RL} PRIVATE ${RL}/external/glfw/include)
-  target_compile_definitions(raylib PUBLIC PLATFORM_DESKTOP GRAPHICS_API_OPENGL_33 RL_DEFAULT_BATCH_BUFFER_ELEMENTS=12000)
+  target_compile_definitions(raylib PUBLIC PLATFORM_DESKTOP GRAPHICS_API_OPENGL_33 RL_DEFAULT_BATCH_BUFFER_ELEMENTS=12000 RL_CULL_DISTANCE_NEAR=0.3 RL_CULL_DISTANCE_FAR=4000.0)
   if(WIN32)
     target_link_libraries(raylib PUBLIC opengl32 gdi32 winmm)
   else()

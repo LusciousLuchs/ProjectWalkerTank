@@ -55,6 +55,10 @@ keeps the orbital test running. Measure with `walker_balance` (full kit) and `wa
   (sandbox: `all`); `lockedParts` blocks deploying anything not researched. Screenshot scenes: `--scene camppick |
   camphub | research | operation --faction F --op N --tier T`, battle options `--tanks N --infantry N --helis N --jets N
   --hold --three F --pitch P`; `--scene lineup` parks one of each support unit in front of the camera.
+- UI: Dear ImGui 1.92 with embedded fonts (`tools/embed_fonts.py` -> src/ui/fonts.inc): Exo 2 for text, Orbitron
+  (the unmodified variable font: its licence reserves the name) for titles via `fontText`/`beginPanel`/`title`; scaled
+  with `style.FontScaleMain`. Cyan glass theme in `uiSetup`, corner brackets on every panel (`decorateWindows`), HUD
+  gauges `bar`, weapon rows and radar drawn by hand.
 - Rendering is raylib immediate mode through `g3::` (draw3d.cpp): convex solids, normals from geometry, one sun.
   Backface culling is off. Batch size is raised to 12000 elements in CMakeLists.txt.
 - Installing and updating (ported from PolyGun, names changed): version in CMakeLists.txt (`project VERSION`,

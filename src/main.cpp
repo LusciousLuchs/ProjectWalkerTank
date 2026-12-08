@@ -13,7 +13,7 @@
 
 // Command line (for screenshots and tests):
 //   --shot out.png --frames N --scene menu|pick|hangar|battle --faction F --legs L --size S --enemy F --seed S --window WxH
-//   --scene lineup (one of each support unit parked in front of the walker)
+//   --scene lineup (one of each support unit parked in front of the walker); --scene squads (one squad per faction)
 //   --scene camppick | camphub | research | operation (a campaign, with --faction F; --op N; --tier T researches
 //           everything up to tier T first)
 //   --tanks N --infantry N --helis N --jets N --hold --three F   (sandbox battle options)
@@ -101,6 +101,11 @@ int main(int argc, char** argv) {
         G.bcfg.enemyCount = 1; G.bcfg.tanks = 1; G.bcfg.infantry = 2; G.bcfg.helis = 1; G.bcfg.jets = 1;
         G.startBattle();
     }
+    else if (!strcmp(scene, "squads")) {   // one infantry squad of each faction in a row in front of the camera
+        G.enterHangar(fac);
+        G.bcfg.enemyCount = 1; G.bcfg.infantry = 6;
+        G.startBattle();
+    }
     if (pitch > -90) G.camPitch = pitch;
     int frame = 0;
     while (!WindowShouldClose() && !G.quit) {
@@ -119,11 +124,23 @@ int main(int argc, char** argv) {
                 u.vel = {std::sin(u.yaw) * (i == 4 ? 30.0f : 0.0f), 0, std::cos(u.yaw) * (i == 4 ? 30.0f : 0.0f)};
             }
         }
+        if (!strcmp(scene, "squads") && G.mode == Mode::Battle) {
+            Battle& b = G.battle; const Mech& p = b.mechs[0];
+            b.mechs[1].x = p.x + 400; b.mechs[1].z = p.z + 400;
+            float fx = std::sin(p.legYaw), fz = std::cos(p.legYaw), rx = fz, rz = -fx;
+            for (size_t i = 0; i < b.units.size() && i < 6; i++) {
+                Unit& u = b.units[i];
+                float side = ((int)i - 2.5f) * 9.0f, ahead = 34 + (i % 2) * 6;
+                u.pos = {p.x + fx * ahead + rx * side, 0, p.z + fz * ahead + rz * side};
+                u.faction = (int)i; u.atgm = true; u.hp = u.hpMax; u.cd = u.cd2 = 5; u.vel = {0, 0, 0};
+                u.yaw = p.legYaw + 3.1416f + 0.5f;
+            }
+        }
         BeginDrawing();
         G.draw3D();
         rlImGuiBegin();
         float sc = std::max(1.0f, GetScreenHeight() / 900.0f);
-        ImGui::GetIO().FontGlobalScale = sc;
+        ImGui::GetStyle().FontScaleMain = sc;
         uiFrame();
         rlImGuiEnd();
         EndDrawing();
