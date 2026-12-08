@@ -9,6 +9,7 @@ var setup := {"enemy_faction": 1, "enemy_count": 3, "enemy_faction2": -1, "enemy
 	"helis": 0, "jets": 0, "hold": false, "difficulty": 1, "seed": 1, "budget": false}
 
 const SCENES := {
+	"menu": "res://scenes/menu.tscn",
 	"workshop": "res://scenes/workshop.tscn",
 	"battle": "res://scenes/battle.tscn",
 }
@@ -31,7 +32,7 @@ func has_arg(name: String) -> bool:
 
 func go(scene: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file(SCENES.get(scene, SCENES["workshop"]))
+	get_tree().change_scene_to_file(SCENES.get(scene, SCENES["menu"]))
 
 # a sandbox battle with the design in the workshop and the deploy screen's setup
 func start_battle(extra := {}) -> void:

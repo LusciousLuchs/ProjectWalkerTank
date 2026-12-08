@@ -17,7 +17,8 @@ func _ready() -> void:
 		Game.command_line_battle()   # (started straight from the command line: the workshop's design)
 		return
 	battle.start(cfg)
-	battle.fov = float(Game.arg("--fov", "55"))
+	battle.fov = float(Game.arg("--fov", str(Settings.get_v("fov"))))
+	Settings.changed.connect(func(): battle.fov = Settings.get_v("fov"))
 	_build_world(battle.look())
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -58,12 +59,14 @@ func _build_world(L: Dictionary) -> void:
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
+	sun.shadow_enabled = true
 	sun.look_at_from_position(Vector3.ZERO, -Vector3(L.sun_dir), Vector3.UP if abs(Vector3(L.sun_dir).y) < 0.99 else Vector3.FORWARD)
 	sun.light_color = L.sun
 	sun.light_energy = 1.5
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 320
 	add_child(sun)
+	Settings.tune(env, sun)
 
 func _process(_dt: float) -> void:
 	if battle == null or battle.winner() >= 0 or battle.paused: return
@@ -80,7 +83,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_Q and not battle.paused: battle.set_controls(0, 0, false, false, true, false)
 		if e.keycode == KEY_E and not battle.paused: battle.set_controls(0, 0, false, false, false, true)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not battle.paused:
-		battle.turn_camera(-e.relative.x * sens, e.relative.y * sens)
+		var k: float = sens * float(Settings.get_v("mouse_sens"))
+		battle.turn_camera(-e.relative.x * k, e.relative.y * k * (-1.0 if Settings.get_v("invert_y") else 1.0))
 
 func set_paused(p: bool) -> void:
 	battle.paused = p

@@ -184,8 +184,11 @@ func show_pause(p: bool) -> void:
 	var bv := _box("PAUSED", 276)
 	pause_box = bv[0]
 	_button(bv[1], "Resume", func(): get_parent().get_parent().set_paused(false))
+	_button(bv[1], "Settings", func():
+		var sp := preload("res://scripts/settings_panel.gd").new()
+		add_child(sp))
 	_button(bv[1], "Back to the workshop", func(): Game.go("workshop"))
-	_button(bv[1], "Quit", func(): get_tree().quit())
+	_button(bv[1], "Main menu", func(): Game.go("menu"))
 
 func _show_result() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

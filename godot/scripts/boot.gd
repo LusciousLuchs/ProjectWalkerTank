@@ -1,5 +1,5 @@
-# The first scene: goes where the command line says (`-- --scene battle|workshop`), else to the workshop.
+# The first scene: goes where the command line says (`-- --scene battle|workshop`), else to the main menu.
 extends Node
 
 func _ready() -> void:
-	Game.go.call_deferred(Game.arg("--scene", "workshop"))
+	Game.go.call_deferred(Game.arg("--scene", "menu"))
