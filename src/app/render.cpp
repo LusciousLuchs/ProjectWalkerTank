@@ -24,7 +24,7 @@ void main(){ fragPos=vertexPosition; fragNormal=vertexNormal; fragColor=vertexCo
 )";
 
 // shared by the lit and sky shaders: noise, fog, tone mapping
-#define COMMON R"(
+const char* COMMON = R"(
 uniform vec4 camPos; uniform vec4 sunDir; uniform vec4 sunCol; uniform vec4 fogCol; uniform vec4 fogP;
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
@@ -45,9 +45,9 @@ vec3 applyFog(vec3 col, vec3 P){
  return mix(col,fc,clamp(f,0.0,1.0)); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 vec3 toScreen(vec3 c){ return pow(aces(c*fogP.w), vec3(1.0/2.2)); }
-)"
+)";
 
-const char* FS_LIT = "#version 330\n// @gfx2:wlit\n" COMMON R"(
+const std::string FS_LIT = std::string("#version 330\n// @gfx2:wlit\n") + COMMON + R"(
 in vec3 fragPos; in vec3 fragNormal; in vec4 fragColor; in vec2 fragMat;
 uniform vec4 ambSky; uniform vec4 ambGnd; uniform vec4 skyTop; uniform vec4 terrB;
 uniform vec4 shadowP; uniform mat4 lightVP; uniform sampler2D shadowMap;
@@ -132,7 +132,7 @@ void main(){
 }
 )";
 
-const char* FS_SKY = "#version 330\n// @gfx2:wsky\n" COMMON R"(
+const std::string FS_SKY = std::string("#version 330\n// @gfx2:wsky\n") + COMMON + R"(
 in vec3 fragPos; in vec3 fragNormal; in vec4 fragColor; in vec2 fragMat;
 uniform vec4 skyTop; uniform vec4 ambGnd; uniform vec4 skyP;   // x cloud cover, y time
 out vec4 finalColor;
@@ -371,7 +371,7 @@ void init() {
     const char* gfx = std::getenv("WALKER_GFX");
     if (gfx && !std::strcmp(gfx, "flat")) { g3::setCpuLighting(true); return; }
     if (gfx && !std::strcmp(gfx, "low")) { gQ.ssao = false; gQ.shadowSize = 1024; }
-    gLit = load(VS_WORLD, FS_LIT); gSky = load(VS_WORLD, FS_SKY); gDepth = load(VS_WORLD, FS_DEPTH);
+    gLit = load(VS_WORLD, FS_LIT.c_str()); gSky = load(VS_WORLD, FS_SKY.c_str()); gDepth = load(VS_WORLD, FS_DEPTH);
     gSsao = load(nullptr, FS_SSAO); gDown = load(nullptr, FS_DOWN); gUp = load(nullptr, FS_UP); gPost = load(nullptr, FS_POST);
     gOk = gLit.ok && gSky.ok && gDepth.ok && gPost.ok;
     if (!gOk) { TraceLog(LOG_WARNING, "RENDER: shaders failed: flat lighting"); g3::setCpuLighting(true); return; }
