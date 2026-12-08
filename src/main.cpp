@@ -10,9 +10,13 @@
 #include "paths.hpp"
 #include "updater.hpp"
 #include "version.hpp"
+#include "settings.hpp"
+#ifdef WALKER_BGFX
+extern "C" void rlBgfxPrefer(int renderer);
+#endif
 
 // Command line (for screenshots and tests):
-//   --shot out.png --frames N --scene menu|pick|hangar|battle --faction F --legs L --size S --enemy F --seed S --window WxH
+//   --shot out.png --frames N --scene menu|settings|hangar|battle --faction F --legs L --size S --enemy F --seed S --window WxH
 //   --scene lineup (one of each support unit parked in front of the walker); --scene squads (one squad per faction)
 //   --scene camppick | camphub | research | operation (a campaign, with --faction F; --op N; --tier T researches
 //           everything up to tier T first)
@@ -22,7 +26,7 @@
 int main(int argc, char** argv) {
     const char* shot = nullptr; const char* weapon = nullptr; int frames = 0; const char* scene = "menu";
     int fac = 0, ch = -1, sz = -1, enemy = 1, seed = 3, W = 1440, H = 810, tabArg = 0, count = 3;
-    float pitch = -99; bool demo = false, hold = false; int op = 0, tier = 0, three = -1, tanks = 0, infantry = 0, helis = 0, jets = 0;
+    float pitch = -99; bool demo = false, hold = false, windowArg = false; int op = 0, tier = 0, three = -1, tanks = 0, infantry = 0, helis = 0, jets = 0;
     for (int i = 1; i < argc; i++) {
         auto is = [&](const char* s) { return !strcmp(argv[i], s) && i + 1 < argc; };
         if (is("--shot")) shot = argv[++i];
@@ -35,7 +39,7 @@ int main(int argc, char** argv) {
         else if (is("--seed")) seed = atoi(argv[++i]);
         else if (is("--count")) count = atoi(argv[++i]);
         else if (is("--tab")) tabArg = atoi(argv[++i]);
-        else if (is("--window")) sscanf(argv[++i], "%dx%d", &W, &H);
+        else if (is("--window")) { sscanf(argv[++i], "%dx%d", &W, &H); windowArg = true; }
         else if (is("--op")) op = atoi(argv[++i]);
         else if (is("--pitch")) pitch = (float)atof(argv[++i]);
         else if (is("--tier")) tier = atoi(argv[++i]);
@@ -52,11 +56,18 @@ int main(int argc, char** argv) {
     update::cleanup();   // the program file the last update moved aside
     // (always: updates aren't optional; not for screenshot runs, unless testing the updater)
     if (!shot || std::getenv("WALKER_UPDATE_API")) update::start();
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
+    if (!shot) loadSettings();   // (screenshots use the defaults, so they come out the same everywhere)
+    if (!windowArg && CFG.windowMode == WindowMode::Windowed) { W = CFG.resW; H = CFG.resH; }
+#ifdef WALKER_BGFX
+    rlBgfxPrefer(CFG.renderer);
+#endif
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | (CFG.vsync ? FLAG_VSYNC_HINT : 0));
     InitWindow(W, H, (std::string("Project Walker ") + version::text()).c_str());
     SetWindowMinSize(960, 600);
     SetExitKey(KEY_NULL);
-    SetTargetFPS(60);
+    SetTargetFPS(CFG.fpsCap);
+    if (!shot && CFG.windowMode != WindowMode::Windowed) applyDisplay();
+    if (!std::getenv("WALKER_GFX")) applyGraphics();
     rlImGuiSetup(true);
     ImGui::GetIO().IniFilename = nullptr;
     uiSetup();
@@ -64,7 +75,7 @@ int main(int argc, char** argv) {
     G.bcfg.enemyFaction = enemy; G.bcfg.seed = seed; G.bcfg.enemyCount = count;
     G.bcfg.tanks = tanks; G.bcfg.infantry = infantry; G.bcfg.helis = helis; G.bcfg.jets = jets; G.bcfg.hold = hold; G.bcfg.enemyFaction2 = three; G.bcfg.enemyCount2 = three >= 0 ? 2 : 0;
     (void)tabArg;
-    if (!strcmp(scene, "pick")) G.mode = Mode::Pick;
+    if (!strcmp(scene, "settings")) uiOpenSettings();
     else if (!strcmp(scene, "camppick")) G.mode = Mode::CampPick;
     else if (!strcmp(scene, "camphub") || !strcmp(scene, "research") || !strcmp(scene, "operation")) {
         G.startCampaign(fac, true);
@@ -109,6 +120,10 @@ int main(int argc, char** argv) {
     if (pitch > -90) G.camPitch = pitch;
     int frame = 0;
     while (!WindowShouldClose() && !G.quit) {
+        if (IsKeyPressed(KEY_F11)) {   // full screen and back
+            CFG.windowMode = CFG.windowMode == WindowMode::Windowed ? WindowMode::Borderless : WindowMode::Windowed;
+            applyDisplay(); saveSettings();
+        }
         float dt = GetFrameTime();
         if (shot) dt = 1.0f / 60.0f;   // fixed step so screenshots are reproducible
         G.update(dt);
@@ -139,13 +154,15 @@ int main(int argc, char** argv) {
         BeginDrawing();
         G.draw3D();
         rlImGuiBegin();
-        float sc = std::max(1.0f, GetScreenHeight() / 900.0f);
-        ImGui::GetStyle().FontScaleMain = sc;
+        rlImGuiSetContentScale(uiScaleNow());   // the whole interface, bigger on bigger screens
         uiFrame();
         rlImGuiEnd();
         EndDrawing();
         frame++;
         if (shot && frame >= frames) { TakeScreenshot(shot); break; }
+    }
+    if (!shot && CFG.windowMode == WindowMode::Windowed && !IsWindowMaximized()) {   // the window's size for next time
+        CFG.resW = GetScreenWidth(); CFG.resH = GetScreenHeight(); saveSettings();
     }
     rlImGuiShutdown();
     CloseWindow();

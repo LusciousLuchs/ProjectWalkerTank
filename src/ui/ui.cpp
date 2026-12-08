@@ -9,6 +9,9 @@
 #include "paths.hpp"
 #include "updater.hpp"
 #include "version.hpp"
+#include "settings.hpp"
+#include "render.hpp"
+#include "rlImGui.h"
 
 static ImU32 col32(Col c, float a = 1) { return IM_COL32((int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255), (int)(a * 255)); }
 static ImVec4 vec4(const float* c, float a = 1) { return ImVec4(c[0], c[1], c[2], a); }
@@ -142,6 +145,9 @@ static void title(const char* t) {
     ImGui::Dummy(ImVec2(0, 4));
 }
 
+// a point on the screen (pixels) in the interface's coordinates (the interface is drawn bigger on big screens)
+static Vector2 toUi(Vector2 p) { float k = rlImGuiGetContentScale(); return {p.x / k, p.y / k}; }
+
 static void positionPanel(float x, float y, float w, float h) {
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_Always);
@@ -150,28 +156,42 @@ static const ImGuiWindowFlags PANEL = ImGuiWindowFlags_NoMove | ImGuiWindowFlags
 static const ImGuiWindowFlags CLEAR = PANEL | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar;
 
 // ---------------------------------------------------------------- menu
+static const char* DISCORD_URL = "https://discord.gg/nHpYEKRjdn";   // OAB Foundry's community server (a permanent invite)
+static bool showSettings = false;
+static void settingsWindow();
 static void drawMenu() {
-    float W = (float)G.screenW, H = (float)G.screenH;
-    positionPanel(W * 0.5f - 280, H * 0.5f - 220, 560, 460);
+    if (showSettings) { settingsWindow(); return; }
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
+    const float PW = 620, PH = 560;
+    positionPanel(W * 0.5f - PW * 0.5f, H * 0.5f - PH * 0.5f, PW, PH);
     ImGui::Begin("##menu", nullptr, CLEAR);
-    {   // the name with a soft glow behind it
-        ImGui::PushFont(fTitle, 50);
+    {   // the name with a soft glow behind it (shrunk to fit, never clipped)
         const char* nm = "PROJECT WALKER";
-        ImVec2 sz = ImGui::CalcTextSize(nm), wp = ImGui::GetWindowPos();
-        ImVec2 at(wp.x + (560 - sz.x) * 0.5f, ImGui::GetCursorScreenPos().y);
+        ImGui::PushFont(fTitle, 50);
+        ImVec2 sz = ImGui::CalcTextSize(nm);
+        if (sz.x > PW - 20) { ImGui::PopFont(); ImGui::PushFont(fTitle, 50 * (PW - 20) / sz.x); sz = ImGui::CalcTextSize(nm); }
+        ImVec2 wp = ImGui::GetWindowPos();
+        ImVec2 at(wp.x + (PW - sz.x) * 0.5f, ImGui::GetCursorScreenPos().y);
         ImDrawList* dl = ImGui::GetWindowDrawList();
         for (int i = 0; i < 8; i++) { float a = i * 0.785f; dl->AddText(ImVec2(at.x + std::cos(a) * 3, at.y + std::sin(a) * 3), cyan(0.08f), nm); }
         dl->AddText(at, ImGui::GetColorU32(ImVec4(0.85f, 0.97f, 1, 1)), nm);
         ImGui::Dummy(ImVec2(0, sz.y));
         ImGui::PopFont();
     }
-    fontText(fBody, 20, ImVec4(0.62f, 0.78f, 0.86f, 1), "Design the machine. Pick your side. Take the field.", 560);
-    ImGui::Dummy(ImVec2(0, 40));
-    float bx = (560 - 260) * 0.5f;
-    ImGui::SetCursorPosX(bx); if (bigButton("Campaign", 260, 50)) G.mode = Mode::CampPick;
-    ImGui::SetCursorPosX(bx); if (bigButton("Sandbox", 260, 50)) G.mode = Mode::Pick;
-    ImGui::SetCursorPosX(bx); if (bigButton("Codex: the world", 260, 50)) G.mode = Mode::Codex;
-    ImGui::SetCursorPosX(bx); if (bigButton("Quit", 260, 50)) G.quit = true;
+    fontText(fBody, 20, ImVec4(0.62f, 0.78f, 0.86f, 1), "Design the machine. Pick your side. Take the field.", PW);
+    ImGui::Dummy(ImVec2(0, 34));
+    float bw = 280, bx = (PW - bw) * 0.5f;
+    ImGui::SetCursorPosX(bx); if (bigButton("Campaign", bw, 48)) G.mode = Mode::CampPick;
+    ImGui::SetCursorPosX(bx); if (bigButton("Sandbox", bw, 48)) G.enterHangar(G.sandboxFaction);
+    ImGui::SetCursorPosX(bx); if (bigButton("Codex: the world", bw, 48)) G.mode = Mode::Codex;
+    ImGui::SetCursorPosX(bx); if (bigButton("Settings", bw, 48)) showSettings = true;
+    ImGui::SetCursorPosX(bx);
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.22f, 0.45f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.30f, 0.33f, 0.66f, 1));
+    if (bigButton("Join the OAB Discord", bw, 48)) OpenURL(DISCORD_URL);
+    ImGui::PopStyleColor(2);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("OAB Foundry's community server: news, feedback, bug reports\n%s", DISCORD_URL);
+    ImGui::SetCursorPosX(bx); if (bigButton("Quit", bw, 48)) G.quit = true;
     ImGui::End();
     // the version, and what the updater is doing, in the bottom corner
     update::Status u = update::status();
@@ -205,7 +225,7 @@ static bool forcedUpdateScreen() {
         static bool asked = false;
         if (!asked) { asked = true; if (update::restart()) G.quit = true; else restartFailed = true; }
     }
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(12, 14, 18, 245));
     ImGui::SetNextWindowPos(ImVec2(W / 2, H / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(460, 0));
@@ -268,31 +288,9 @@ static void factionCard(const Faction& f, bool campaign) {
         ImGui::TextWrapped("%s", f.lore);
     }
 }
-static void drawPick() {
-    float W = (float)G.screenW, H = (float)G.screenH;
-    positionPanel(10, 10, W - 20, H - 20);
-    beginPanel("Sandbox: choose a faction", nullptr, PANEL);
-    ImGui::TextDisabled("Everything is unlocked here: any frame, any weapon, any mix. The faction sets your colours and who you are.");
-    float cw = (W - 20 - 24 - (FACTION_COUNT - 1) * 8) / FACTION_COUNT;
-    for (int i = 0; i < FACTION_COUNT; i++) {
-        const Faction& f = faction(i);
-        ImGui::BeginChild(i + 1, ImVec2(cw, H - 120), true);
-        colourStrip(f, cw - 16);
-        factionCard(f, false);
-        ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + 8, ImGui::GetWindowHeight() - 52));
-        ImGui::PushID(i);
-        if (ImGui::Button("Into the workshop", ImVec2(-1, 40))) G.enterHangar(i);
-        ImGui::PopID();
-        ImGui::EndChild();
-        if (i < FACTION_COUNT - 1) ImGui::SameLine();
-    }
-    if (ImGui::Button("Back")) G.mode = Mode::Menu;
-    ImGui::End();
-}
-
 // ---------------------------------------------------------------- campaign: pick a side
 static void drawCampPick() {
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     positionPanel(10, 10, W - 20, H - 20);
     beginPanel("Campaign: choose your side", nullptr, PANEL);
     ImGui::TextDisabled("Six powers, no allies. You start with a biped and the basic kit; win operations to earn research points, "
@@ -448,7 +446,7 @@ static void hubResearch(float panelH) {
 }
 
 static void drawCampHub() {
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     Campaign& c = G.camp; const Faction& f = faction(c.faction);
     positionPanel(0, 0, W, 48);
     ImGui::Begin("##hubtop", nullptr, CLEAR);
@@ -472,7 +470,7 @@ static void drawCampHub() {
 
 // ---------------------------------------------------------------- codex
 static void drawCodex() {
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     positionPanel(10, 10, W - 20, H - 20);
     beginPanel("Codex", nullptr, PANEL);
     if (ImGui::Button("Back")) G.mode = Mode::Menu;
@@ -779,7 +777,7 @@ static void statsPanel(const MechDesign& d) {
 }
 
 static void drawHangar() {
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     MechDesign& d = G.design;
     // top strip
     positionPanel(0, 0, W, 48);
@@ -791,11 +789,15 @@ static void drawHangar() {
         ImGui::SameLine(); ImGui::TextDisabled(" research points %d", G.camp.rp);
     } else {
         if (ImGui::Button("< Menu")) G.mode = Mode::Menu;
-        ImGui::SameLine(); ImGui::SetNextItemWidth(290);
+        ImGui::SameLine(); ImGui::TextDisabled("Fight as"); ImGui::SameLine(); ImGui::SetNextItemWidth(290);
         if (ImGui::BeginCombo("##fac", faction(d.faction).name)) {
-            for (int i = 0; i < FACTION_COUNT; i++) if (ImGui::Selectable(faction(i).name, d.faction == i)) { d.faction = i; applyLivery(d, (FactionId)i); }
+            for (int i = 0; i < FACTION_COUNT; i++) {
+                if (ImGui::Selectable(faction(i).name, d.faction == i)) { d.faction = i; G.sandboxFaction = i; applyLivery(d, (FactionId)i); }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s: %s", faction(i).traitName, faction(i).traitDesc);
+            }
             ImGui::EndCombo();
         }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Optional: whose colours and battle trait your walker has. Every part is open in the sandbox either way.");
     }
     ImGui::SameLine(); ImGui::Checkbox("Walk", &G.walkPreview);
     ImGui::SameLine(); ImGui::Checkbox("Rotate", &G.autoRotate);
@@ -834,7 +836,7 @@ static void drawHangar() {
 
 // ---------------------------------------------------------------- deployment setup
 static void drawSetup() {
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     positionPanel(W * 0.5f - 270, H * 0.5f - 340, 540, 680);
     beginPanel("Deploy", nullptr, PANEL);
     BattleConfig& b = G.bcfg;
@@ -886,7 +888,7 @@ static void drawSetup() {
 // ---------------------------------------------------------------- battle HUD
 static void drawHud() {
     Battle& B = G.battle; Mech* p = B.player();
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     ImVec2 ctr(W * 0.5f, H * 0.5f);
     // crosshair
@@ -904,7 +906,7 @@ static void drawHud() {
     for (auto& m : B.mechs) {
         if (!m.alive || m.team == 0 || !(m.seenBy & 1)) continue;
         const Chassis& c = chassisOf(m.design);
-        Vector2 sp = GetWorldToScreen({m.x, c.height + 2.0f, m.z}, G.cam);
+        Vector2 sp = toUi(GetWorldToScreen({m.x, c.height + 2.0f, m.z}, G.cam));
         Vector3 rel = {m.x - G.cam.position.x, 0, m.z - G.cam.position.z};
         Vector3 fwd = {G.cam.target.x - G.cam.position.x, 0, G.cam.target.z - G.cam.position.z};
         if (rel.x * fwd.x + rel.z * fwd.z <= 0) continue;
@@ -924,7 +926,7 @@ static void drawHud() {
         Vector3 rel = {u.pos.x - G.cam.position.x, 0, u.pos.z - G.cam.position.z};
         Vector3 fwd = {G.cam.target.x - G.cam.position.x, 0, G.cam.target.z - G.cam.position.z};
         if (rel.x * fwd.x + rel.z * fwd.z <= 0) continue;
-        Vector2 sp = GetWorldToScreen({u.pos.x, u.pos.y + ud.height + 1.5f, u.pos.z}, G.cam);
+        Vector2 sp = toUi(GetWorldToScreen({u.pos.x, u.pos.y + ud.height + 1.5f, u.pos.z}, G.cam));
         bool air = isAir(u.kind);
         ImU32 gc = air ? IM_COL32(255, 200, 80, 230) : IM_COL32(230, 110, 80, 220);
         float bw = air ? 28 : 22;
@@ -1045,15 +1047,18 @@ static void drawHud() {
 
 static bool cursorFree = false;
 static void drawBattleOverlays() {
-    float W = (float)G.screenW, H = (float)G.screenH;
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
     Battle& B = G.battle;
     bool wantFree = G.paused || B.winner >= 0;
     if (!G.demo && wantFree != cursorFree) { cursorFree = wantFree; if (wantFree) EnableCursor(); else DisableCursor(); }
     if (!G.demo && B.winner < 0 && IsKeyPressed(KEY_ESCAPE)) G.paused = !G.paused;
-    if (G.paused && B.winner < 0) {
-        positionPanel(W * 0.5f - 150, H * 0.5f - 110, 300, 220);
+    if (!G.paused) showSettings = false;
+    if (G.paused && B.winner < 0 && showSettings) settingsWindow();
+    else if (G.paused && B.winner < 0) {
+        positionPanel(W * 0.5f - 150, H * 0.5f - 135, 300, 270);
         beginPanel("Paused", nullptr, PANEL);
         if (bigButton("Resume", 276, 40)) G.paused = false;
+        if (bigButton("Settings", 276, 40)) showSettings = true;
         if (G.inCampaign) {
             if (bigButton("Withdraw to the operations", 276, 40)) { G.mode = Mode::CampHub; EnableCursor(); cursorFree = false; }
         } else if (bigButton("Back to the hangar", 276, 40)) { G.mode = Mode::Hangar; EnableCursor(); cursorFree = false; }
@@ -1092,10 +1097,128 @@ static void drawBattleOverlays() {
     }
 }
 
+// ---------------------------------------------------------------- settings
+static void settingsWindow() {
+    float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
+    const float PW = 640, PH = std::min(700.0f, H - 40);
+    positionPanel(W * 0.5f - PW * 0.5f, H * 0.5f - PH * 0.5f, PW, PH);
+    beginPanel("Settings", nullptr, PANEL);
+    bool changed = false;
+    const float LBL = 230;
+    auto row = [&](const char* label) { ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(label); ImGui::SameLine(LBL); ImGui::SetNextItemWidth(-1); };
+    ImGui::BeginChild("##set", ImVec2(0, -52), false);
+
+    title("DISPLAY");
+    int wm = (int)CFG.windowMode;
+    row("Window");
+    if (ImGui::Combo("##wm", &wm, "In a window\0Borderless full screen\0Full screen\0")) { CFG.windowMode = (WindowMode)wm; applyDisplay(); changed = true; }
+    if (CFG.windowMode != WindowMode::Borderless) {
+        static const int RES[][2] = {{1280, 720}, {1440, 810}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}};
+        int mw = GetMonitorWidth(GetCurrentMonitor()), mh = GetMonitorHeight(GetCurrentMonitor());
+        char cur[32]; snprintf(cur, sizeof cur, "%d x %d", CFG.resW, CFG.resH);
+        row(CFG.windowMode == WindowMode::Fullscreen ? "Resolution" : "Window size");
+        if (ImGui::BeginCombo("##res", cur)) {
+            for (auto& r : RES) {
+                if (mw > 0 && (r[0] > mw || r[1] > mh)) continue;
+                char t[32]; snprintf(t, sizeof t, "%d x %d", r[0], r[1]);
+                if (ImGui::Selectable(t, CFG.resW == r[0] && CFG.resH == r[1])) { CFG.resW = r[0]; CFG.resH = r[1]; applyDisplay(); changed = true; }
+            }
+            if (mw > 0) {
+                char t[48]; snprintf(t, sizeof t, "%d x %d (the whole screen)", mw, mh);
+                if (ImGui::Selectable(t, CFG.resW == mw && CFG.resH == mh)) { CFG.resW = mw; CFG.resH = mh; applyDisplay(); changed = true; }
+            }
+            ImGui::EndCombo();
+        }
+    }
+    row("Vertical sync");
+    if (ImGui::Checkbox("##vsync", &CFG.vsync)) { if (CFG.vsync) SetWindowState(FLAG_VSYNC_HINT); else ClearWindowState(FLAG_VSYNC_HINT); changed = true; }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Waits for the screen between frames: no tearing.");
+    {
+        static const int CAPS[] = {30, 60, 120, 144, 165, 240, 0};
+        char cur[32]; if (CFG.fpsCap) snprintf(cur, sizeof cur, "%d per second", CFG.fpsCap); else snprintf(cur, sizeof cur, "No limit");
+        row("Frame rate limit");
+        if (ImGui::BeginCombo("##cap", cur)) {
+            for (int c : CAPS) {
+                char t[32]; if (c) snprintf(t, sizeof t, "%d per second", c); else snprintf(t, sizeof t, "No limit");
+                if (ImGui::Selectable(t, CFG.fpsCap == c)) { CFG.fpsCap = c; SetTargetFPS(c); changed = true; }
+            }
+            ImGui::EndCombo();
+        }
+    }
+#ifdef WALKER_BGFX
+    {
+#ifdef _WIN32
+        const char* engines = "Automatic (Vulkan first)\0Vulkan\0DirectX 12\0OpenGL\0";
+#else
+        const char* engines = "Automatic (Vulkan first)\0Vulkan\0(DirectX 12: Windows only)\0OpenGL\0";
+#endif
+        row("Graphics engine");
+        if (ImGui::Combo("##eng", &CFG.renderer, engines)) changed = true;
+        ImGui::SetCursorPosX(LBL); ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("Running %s. A change applies when you start the game again.", rlBgfxRendererName()); ImGui::PopStyleColor();
+    }
+#endif
+
+    title("GRAPHICS");
+    row("Quality");
+    if (ImGui::Combo("##q", &CFG.quality, "High\0Medium (no ambient occlusion, softer shadows)\0Low (no shadows or glow)\0")) { applyGraphics(); changed = true; }
+    row("Show the frame rate");
+    if (ImGui::Checkbox("##fps", &CFG.showFps)) changed = true;
+
+    title("INTERFACE");
+    {
+        static const float SIZES[] = {0, 0.75f, 0.9f, 1.0f, 1.15f, 1.25f, 1.5f, 1.75f, 2.0f};
+        char cur[48];
+        if (CFG.uiScale == 0) snprintf(cur, sizeof cur, "Automatic (%.0f%% here)", uiScaleNow() * 100); else snprintf(cur, sizeof cur, "%.0f%%", CFG.uiScale * 100);
+        row("Interface size");
+        if (ImGui::BeginCombo("##ui", cur)) {
+            for (float z : SIZES) {
+                char t[32]; if (z == 0) snprintf(t, sizeof t, "Automatic"); else snprintf(t, sizeof t, "%.0f%%", z * 100);
+                if (ImGui::Selectable(t, CFG.uiScale == z)) { CFG.uiScale = z; changed = true; }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetCursorPosX(LBL); ImGui::TextDisabled("Automatic grows it on bigger screens.");
+    }
+
+    title("BATTLE CAMERA");
+    row("Mouse sensitivity");
+    if (ImGui::SliderFloat("##sens", &CFG.mouseSens, 0.2f, 4.0f, "%.2f")) changed = true;
+    row("Invert mouse up and down");
+    if (ImGui::Checkbox("##inv", &CFG.invertY)) changed = true;
+    row("Field of view");
+    if (ImGui::SliderFloat("##fov", &CFG.fov, 40, 90, "%.0f degrees")) changed = true;
+
+    ImGui::Spacing();
+    ImGui::TextDisabled("Saved in %s", settingsFile());
+    ImGui::EndChild();
+    ImGui::Separator();
+    if (ImGui::Button("Defaults", ImVec2(140, 36))) {
+        Settings d; d.windowMode = CFG.windowMode; d.resW = CFG.resW; d.resH = CFG.resH; d.renderer = CFG.renderer;
+        CFG = d; SetTargetFPS(CFG.fpsCap); SetWindowState(FLAG_VSYNC_HINT); applyGraphics(); changed = true;
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Everything back as it was, except the window and the graphics engine.");
+    ImGui::SameLine(PW - 14 - 160);
+    if (ImGui::Button("Done", ImVec2(160, 36))) showSettings = false;
+    ImGui::End();
+    if (changed) saveSettings();
+}
+
+void uiOpenSettings() { showSettings = true; }
+
+// the frame rate in the top corner (Settings)
+static void fpsOverlay() {
+    if (!CFG.showFps) return;
+    char t[32]; snprintf(t, sizeof t, "%d fps", GetFPS());
+    float W = ImGui::GetIO().DisplaySize.x;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImVec2 ts = ImGui::CalcTextSize(t);
+    shadowText(dl, ImVec2(W * 0.5f - ts.x * 0.5f, 4), IM_COL32(170, 240, 255, 230), t);
+}
+
 void uiFrame() {
     switch (G.mode) {
         case Mode::Menu: if (!forcedUpdateScreen()) drawMenu(); break;
-        case Mode::Pick: drawPick(); break;
         case Mode::Codex: drawCodex(); break;
         case Mode::CampPick: drawCampPick(); break;
         case Mode::CampHub: drawCampHub(); break;
@@ -1103,5 +1226,6 @@ void uiFrame() {
         case Mode::Setup: drawSetup(); break;
         case Mode::Battle: drawHud(); drawBattleOverlays(); break;
     }
+    fpsOverlay();
     decorateWindows();
 }

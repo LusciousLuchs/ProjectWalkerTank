@@ -6,7 +6,7 @@
 #include "mechgfx.hpp"
 #include "raylib.h"
 
-enum class Mode { Menu, Pick, Hangar, Setup, Battle, Codex, CampPick, CampHub };
+enum class Mode { Menu, Hangar, Setup, Battle, Codex, CampPick, CampHub };
 
 struct Particle {
     V3 pos, vel; float life = 0, maxLife = 1, size = 1, grow = 0; Col c; bool glow = false; float drag = 0;
@@ -48,6 +48,7 @@ struct Game {
     int op = 0;                        // the operation selected / being fought
     int lastReward = -1;               // research points the last battle earned (-1: not a campaign win)
     int hubTab = 0;
+    int sandboxFaction = 0;            // whose colours and trait a sandbox walker has (changed in the workshop)
 
     void init();
     void update(float dt);

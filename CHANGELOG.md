@@ -2,6 +2,13 @@
 
 Newest first. The top section becomes the release notes on GitHub.
 
+## Next version
+
+- **Settings:** window or full screen, window size, vertical sync, frame rate limit, graphics engine, quality, interface size, mouse sensitivity, invert mouse and field of view, from the main menu or the pause menu. F11 switches full screen.
+- **Join the OAB Discord** from the main menu.
+- **Big screens:** the whole interface now grows with the screen, so nothing is cut off at 1080p, 1440p or 4K (or set its size yourself in Settings).
+- **Sandbox** goes straight into the workshop; choosing a faction is optional there.
+
 ## 0.1.1-alpha
 
 - **Campaign:** choose one of six factions and fight twelve operations across its four fronts. Every win earns research points; research new walker classes (tripod, quadruped, hexapod, octopod), weapons and shields over four tiers. The enemy's technology keeps pace with yours. Every faction starts with a biped.

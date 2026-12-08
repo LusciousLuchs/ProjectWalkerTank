@@ -68,7 +68,11 @@ keeps the orbital test running. Measure with `walker_balance` (full kit) and `wa
   --hold --three F --pitch P`; `--scene lineup` parks one of each support unit in front of the camera.
 - UI: Dear ImGui 1.92 with embedded fonts (`tools/embed_fonts.py` -> src/ui/fonts.inc): Exo 2 for text, Orbitron
   (the unmodified variable font: its licence reserves the name) for titles via `fontText`/`beginPanel`/`title`; scaled
-  with `style.FontScaleMain`. Cyan glass theme in `uiSetup`, corner brackets on every panel (`decorateWindows`), HUD
+  by `rlImGuiSetContentScale` (our addition to rlImGui: ImGui lays out in a logical screen of pixels / scale, so every
+  panel is designed for 1440 x 810 and grows as one; use `ImGui::GetIO().DisplaySize`, never `G.screenW`, for UI layout,
+  and `toUi()` for world-to-screen points). Settings (`src/app/settings.*`, `CFG`, settings.json in the player's folder;
+  screenshot runs use the defaults); the menu links the OAB Discord (PolyGun's invite). Sandbox skips any faction pick
+  (`G.sandboxFaction`, the workshop's "Fight as"). Cyan glass theme in `uiSetup`, corner brackets on every panel (`decorateWindows`), HUD
   gauges `bar`, weapon rows and radar drawn by hand.
 - Rendering (render.cpp, `rnd::`): g3 (draw3d.cpp) emits world-space triangles with normals and a material code in
   the texcoord (u metal, v rough; v>=2 glow; u -1 ground, -2 rock); render.cpp lights them per pixel (GGX sun, 3D

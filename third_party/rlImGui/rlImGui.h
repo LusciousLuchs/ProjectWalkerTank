@@ -74,6 +74,10 @@ extern "C" {
 /// <param name="darkTheme">when true(default) the dark theme is used, when false the light theme is used</param>
 RLIMGUIAPI void rlImGuiSetup(bool darkTheme);
 
+/// (Project Walker) draw the whole interface this many times bigger (ImGui sees a screen this many times smaller)
+RLIMGUIAPI void rlImGuiSetContentScale(float scale);
+RLIMGUIAPI float rlImGuiGetContentScale(void);
+
 /// <summary>
 /// Starts a new ImGui Frame
 /// Calls ImGui_ImplRaylib_NewFrame, ImGui_ImplRaylib_ProcessEvents, and ImGui::NewFrame together

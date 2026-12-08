@@ -29,6 +29,7 @@ struct Look {
 };
 struct Quality { bool shadows = true, ssao = true, bloom = true, fxaa = true; int shadowSize = 2048; };
 Quality& quality();
+void setQualityLevel(int level);   // the Settings choice: 0 high, 1 medium (no SSAO, smaller shadows), 2 low (no shadows or bloom)
 
 bool available();                 // the shaders compiled (otherwise everything is drawn flat-lit by the CPU)
 void begin(const Camera3D& cam, const Look& look, float time);

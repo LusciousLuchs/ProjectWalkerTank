@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "settings.hpp"
 #include <cmath>
 #include <algorithm>
 #include <filesystem>
@@ -239,8 +240,8 @@ void Game::update(float dt) {
     if (mode == Mode::Battle) {
         if (!demo && !paused && battle.winner < 0) {
             Vector2 md = GetMouseDelta();
-            float sens = 0.0022f;
-            camYaw -= md.x * sens; camPitch = std::clamp(camPitch + md.y * sens, -0.12f, 1.1f);
+            float sens = 0.0022f * CFG.mouseSens;
+            camYaw -= md.x * sens; camPitch = std::clamp(camPitch + md.y * sens * (CFG.invertY ? -1.0f : 1.0f), -0.12f, 1.1f);
             input.move = (IsKeyDown(KEY_W) ? 1.f : 0.f) - (IsKeyDown(KEY_S) ? 1.f : 0.f);
             input.strafe = (IsKeyDown(KEY_A) ? 1.f : 0.f) - (IsKeyDown(KEY_D) ? 1.f : 0.f);   // +x is the mech's left
             input.fire1 = IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsKeyDown(KEY_SPACE);
@@ -537,7 +538,7 @@ void Game::draw3D() {
         cam.position.x += (look.x - cam.position.x) * 0.12f; cam.position.z += (look.z - cam.position.z) * 0.12f;
         cam.position.y += (look.y + 2 - cam.position.y) * 0.12f;
     }
-    cam.up = {0, 1, 0}; cam.fovy = 55; cam.projection = CAMERA_PERSPECTIVE;
+    cam.up = {0, 1, 0}; cam.fovy = CFG.fov; cam.projection = CAMERA_PERSPECTIVE;
     rnd::Look L = battleLook(battle);
     bool desert = L.grass < 0.5f;
     rnd::begin(cam, L, time);

@@ -115,6 +115,12 @@ static void SetClipTextCallback(ImGuiContext*, const char* text)
     SetClipboardText(text);
 }
 
+// (Project Walker) the whole interface drawn bigger: ImGui lays out in a smaller logical screen and every vertex,
+// scissor and mouse position is scaled by this; fonts are rasterised at the larger size, so they stay sharp.
+static float contentScale = 1.0f;
+void rlImGuiSetContentScale(float s) { contentScale = s > 0.25f ? s : 0.25f; }
+float rlImGuiGetContentScale(void) { return contentScale; }
+
 static void ImGuiNewFrame(float deltaTime)
 {
     ImGuiIO& io = ImGui::GetIO();
@@ -151,7 +157,8 @@ static void ImGuiNewFrame(float deltaTime)
     io.DisplaySize.y = float(GetScreenHeight());
 #endif
 
-    io.DisplayFramebufferScale = ImVec2(resolutionScale.x, resolutionScale.y);
+    io.DisplaySize.x /= contentScale; io.DisplaySize.y /= contentScale;
+    io.DisplayFramebufferScale = ImVec2(resolutionScale.x * contentScale, resolutionScale.y * contentScale);
 
     if (deltaTime <= 0)
         deltaTime = 0.001f;
@@ -203,7 +210,7 @@ static void ImGuiTriangleVert(const ImDrawVert& idx_vert)
 #endif
     rlColor4ub(c.r, c.g, c.b, c.a);
     rlTexCoord2f(idx_vert.uv.x, idx_vert.uv.y);
-    rlVertex2f(idx_vert.pos.x, idx_vert.pos.y);
+    rlVertex2f(idx_vert.pos.x * contentScale, idx_vert.pos.y * contentScale);
 }
 
 static void ImGuiRenderTriangles(unsigned int count, int indexStart, const ImVector<ImDrawIdx>& indexBuffer, const ImVector<ImDrawVert>& vertBuffer, ImTextureID texturePtr)
@@ -242,8 +249,8 @@ static void EnableScissor(float x, float y, float width, float height)
 #if !defined(__APPLE__)
     if (!IsWindowState(FLAG_WINDOW_HIGHDPI))
     {
-        scale.x = 1;
-        scale.y = 1;
+        scale.x = contentScale;
+        scale.y = contentScale;
     }
 #endif
 
@@ -889,7 +896,7 @@ bool ImGui_ImplRaylib_ProcessEvents(void)
     {
         if (!io.WantSetMousePos)
         {
-            io.AddMousePosEvent(float(GetMouseX()), float(GetMouseY()));
+            io.AddMousePosEvent(float(GetMouseX()) / contentScale, float(GetMouseY()) / contentScale);
         }
 
         auto setMouseEvent = [&io](int rayMouse, int imGuiMouse)

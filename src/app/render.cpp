@@ -416,6 +416,12 @@ void setScene(Prog& p) {
 }   // namespace
 
 Quality& quality() { return gQ; }
+void setQualityLevel(int level) {   // 0 high, 1 medium, 2 low (what the shaders that compiled allow)
+    init();
+    gQ.shadows = level < 2; gQ.shadowSize = level == 0 ? 2048 : 1024;
+    gQ.ssao = level == 0 && gSsao.ok;
+    gQ.bloom = level < 2 && gDown.ok && gUp.ok;
+}
 bool available() { init(); return gOk; }
 const Look& look() { return gLook; }
 const Camera3D& camera() { return gCam; }

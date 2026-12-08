@@ -36,8 +36,13 @@ and the research costs are placeholders: the workbook leaves them open.
     faction's four fronts (twelve operations) to earn research points, and research new walker classes, weapons and
     shield generators across four tiers. The enemy's technology keeps pace with yours. Saves go in
     Documents/OAB Foundry/Project Walker/Campaigns (one per faction).
-  - **Sandbox:** every frame and every weapon, any mix, any faction. Choose the enemy, a second enemy for a three-way
+  - **Sandbox:** straight into the workshop: every frame and every weapon, any mix. Who you fight as (colours and
+    battle trait) is optional, in the workshop's top bar. Choose the enemy, a second enemy for a three-way
     battle, tanks, infantry, stealth helicopters and stealth fighters, and the hold objective.
+- **Settings** (main menu and pause menu): window or full screen, size, vertical sync, frame rate limit, graphics
+  engine, quality, interface size (automatic: bigger on bigger screens), mouse sensitivity, invert, field of view.
+  Saved in Documents/OAB Foundry/Project Walker/settings.json. F11 switches full screen. The main menu links to the
+  OAB Discord.
 - **Six factions, all hostile to one another** (see the Codex in-game). Each has its own equipment and a battle trait:
   - **The Tianxia Compact** (China, North Korea, Mongolia, Russia): electronic warfare. They only show on enemy sensors
     within 160 m or just after they fire, and missiles aimed at them steer badly. 125 mm cannons.
@@ -122,7 +127,7 @@ src/app/    raylib
   game.*      screens, cameras, effects, the battle view
   updater.*   the self-updater (from PolyGun): GitHub releases, WinHTTP + zip on Windows, curl + tar on Linux
   paths.*     the player's folder in Documents
-src/ui/     Dear ImGui: menu, campaign (sides, operations, research), sandbox pick, codex, workshop, deployment, battle HUD
+src/ui/     Dear ImGui: menu, campaign (sides, operations, research), settings, codex, workshop, deployment, battle HUD
 src/main.cpp
 tests/      core tests and the balance sweep
 ```
