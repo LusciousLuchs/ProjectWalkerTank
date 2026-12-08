@@ -40,6 +40,7 @@ file(GLOB APP_SRC  CONFIGURE_DEPENDS src/app/*.cpp)
 file(GLOB UI_SRC   CONFIGURE_DEPENDS src/ui/*.cpp)
 
 add_library(walker_core STATIC ${CORE_SRC})
+set_target_properties(walker_core PROPERTIES POSITION_INDEPENDENT_CODE ON)   # (also linked into the Godot extension)
 target_include_directories(walker_core PUBLIC src/core ${TP}/json ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(walker_core PUBLIC Threads::Threads)
 
@@ -128,6 +129,30 @@ if(WALKER_BUILD_APP)
     if(WIN32)
       target_link_options(walker PRIVATE -static)
     endif()
+  endif()
+endif()
+
+# ---- the Godot 4 port (the owner, Dec 2026): the rules and the walker models as a GDExtension for godot/
+# (godot-cpp by FetchContent; FETCHCONTENT_SOURCE_DIR_GODOTCPP for a local copy). The library lands in godot/bin.
+option(WALKER_GODOT "Build the Godot extension (godot/bin)" OFF)
+if(WALKER_GODOT)
+  include(FetchContent)
+  FetchContent_Declare(godotcpp GIT_REPOSITORY https://github.com/godotengine/godot-cpp.git GIT_TAG 10.0.0-stable GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(godotcpp)
+  file(GLOB GD_SRC CONFIGURE_DEPENDS gdext/*.cpp)
+  add_library(walker_gd SHARED ${GD_SRC} src/app/draw3d.cpp src/app/mechgfx.cpp src/app/unitgfx.cpp)
+  target_compile_definitions(walker_gd PRIVATE WALKER_G3_SINK)
+  target_include_directories(walker_gd PRIVATE src/app gdext)
+  target_link_libraries(walker_gd PRIVATE walker_core godot::cpp)
+  if(WIN32)
+    set(GD_PLATFORM windows)
+  else()
+    set(GD_PLATFORM linux)
+  endif()
+  set_target_properties(walker_gd PROPERTIES PREFIX "lib" OUTPUT_NAME "walker.${GD_PLATFORM}.x86_64"
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/godot/bin RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/godot/bin)
+  if(NOT MSVC)
+    target_link_options(walker_gd PRIVATE -static-libstdc++ -static-libgcc)
   endif()
 endif()
 

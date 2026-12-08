@@ -41,4 +41,7 @@ void poly(const std::vector<float>& pts2, V3 origin, V3 ax, V3 ay, Col c);   // 
 void ground(float cx, float cz, float halfSize, float cell, Col a, Col b, float seed);
 void trisN(const std::vector<V3>& pos, const std::vector<V3>& nrm, Col c);   // world-space triangles, a normal per corner
 void flat(float cx, float cz, float halfSize, float cell, float y, Col c);   // a flat sheet of the current material
+// (the Godot build, WALKER_G3_SINK) what was drawn, as triangle lists: position, normal, material code, colour
+struct Sink { std::vector<float> pos, nrm, uv; std::vector<unsigned char> col; void clear(); };
+Sink& sink();
 }

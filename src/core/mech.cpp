@@ -308,6 +308,15 @@ MechStats computeStats(const MechDesign& d) {
     return s;
 }
 
+MechDesign starterDesign(int f) {
+    MechDesign d; d.faction = f; d.legType = (int)ChassisId::Tripod; d.size = (int)SizeId::Light;
+    d.name = "Prototype"; applyLivery(d, (FactionId)f);
+    setMount(d, 0, "ac35"); setMount(d, 1, "ac35"); setMount(d, 2, "atgm"); setMount(d, 3, "mg");
+    for (auto& m : d.mounts) if (m.hardpoint == 2) m.group = 2;
+    d.emblem = 1 + (f % 5); d.heatSinks = 3;
+    return d;
+}
+
 void applyLivery(MechDesign& d, FactionId f) {
     const Faction& F = faction(f);
     for (int i = 0; i < 3; i++) { d.primary[i] = F.primary[i]; d.secondary[i] = F.secondary[i]; d.accent[i] = F.accent[i]; }

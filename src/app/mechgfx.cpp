@@ -304,13 +304,14 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
         // knee: a joint drum and an armoured cap
         push(); METAL(); translate(knee.x, knee.y, knee.z); ellipsoid(t * 1.05f, t * 1.05f, t * 1.05f, 5, 10, dark); pop();
         if (!thin) { push(); along(knee - norm3(knee - hip) * (t * 0.9f), knee + norm3(foot - knee) * (t * 0.9f), side); translate(t * 0.85f, 0, 0); bevelBox(t * 0.5f, tw * 1.0f, t * 1.8f, t * 0.2f, pri); pop(); }
-        // ankle and foot: a pad with splayed toes and a heel spur, aligned with the legs' heading
+        // ankle and foot: a solid armoured pad with a sloped nose, like a machine's foot (toes only with the Toes detail)
         push(); METAL(); translate(foot.x, foot.y + t * 0.5f, foot.z); ellipsoid(t * 0.75f, t * 0.75f, t * 0.75f, 4, 8, dark); pop();
         push(); translate(foot.x, std::max(0.0f, foot.y - t * 0.2f), foot.z); rotY(p.legYaw);
-        DARKM(); bevelBox(t * 2.6f, t * 0.9f, t * 3.2f, t * 0.3f, dark);
-        push(); translate(0, t * 0.5f, 0); bevelBox(t * 1.8f, t * 0.35f, t * 2.2f, t * 0.12f, mixc(dark, legC, 0.4f)); pop();
-        for (int k = -1; k <= 1; k++) { push(); translate(k * t * 0.95f, -t * 0.1f, t * 1.9f); rotY(k * 0.3f); translate(0, 0, t * 0.5f); bevelBox(t * 0.7f, t * 0.6f, t * 1.4f, t * 0.2f, (d.details & D_TOES) ? steel : dark); pop(); }
-        push(); translate(0, -t * 0.1f, -t * 1.9f); bevelBox(t * 0.8f, t * 0.55f, t * 1.0f, t * 0.2f, dark); pop();
+        DARKM(); bevelBox(t * 2.8f, t * 0.8f, t * 3.4f, t * 0.25f, dark);
+        push(); translate(0, t * 0.45f, -t * 0.2f); bevelBox(t * 2.0f, t * 0.4f, t * 2.4f, t * 0.12f, mixc(dark, legC, 0.4f)); pop();
+        push(); translate(0, t * 0.1f, 0); prismX({t * 1.7f, -t * 0.4f, t * 2.15f, -t * 0.4f, t * 1.7f, t * 0.45f}, t * 2.6f, mixc(dark, legC, 0.25f)); pop();
+        if (d.details & D_TOES)
+            for (int k = -1; k <= 1; k++) { push(); translate(k * t * 0.95f, -t * 0.1f, t * 2.0f); rotY(k * 0.3f); translate(0, 0, t * 0.5f); bevelBox(t * 0.7f, t * 0.6f, t * 1.4f, t * 0.2f, steel); pop(); }
         pop();
     }
 

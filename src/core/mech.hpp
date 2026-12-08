@@ -183,7 +183,8 @@ struct MechStats {
 MechStats computeStats(const MechDesign& d);
 const WeaponDef* mountWeapon(const MechDesign& d, int hardpoint);   // nullptr if empty
 void setMount(MechDesign& d, int hardpoint, const std::string& weaponId);   // "" clears
-void applyLivery(MechDesign& d, FactionId f);                       // default colours of a faction
+void applyLivery(MechDesign& d, FactionId f);
+MechDesign starterDesign(int faction);                              // the workshop's first walker: a light tripod                       // default colours of a faction
 MechDesign autoDesign(FactionId f, ChassisId legs, SizeId size, Rng& rng, int quality /*0..2*/, const Unlocks& u = Unlocks());
 const char* shieldName(int tier);
 // the parts of a design this player hasn't got (campaign): empty when it may deploy

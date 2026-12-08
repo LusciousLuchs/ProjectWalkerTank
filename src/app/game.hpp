@@ -66,5 +66,4 @@ struct Game {
     V3 aimPoint(bool& hit);
     void spawnFx(float dt);
 };
-MechDesign starterDesign(int faction);
 extern Game G;

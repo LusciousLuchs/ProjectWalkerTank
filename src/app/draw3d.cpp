@@ -1,8 +1,30 @@
 #include "draw3d.hpp"
 #include <cmath>
 #include <algorithm>
+#ifdef WALKER_G3_SINK
+// (the Godot build) no raylib: every vertex goes into g3::sink() for the engine to turn into a mesh
+namespace g3 {
+static Sink gSink;
+Sink& sink() { return gSink; }
+void Sink::clear() { pos.clear(); nrm.clear(); uv.clear(); col.clear(); }
+}
+#define RL_TRIANGLES 4
+static float sN[3], sUV[2]; static unsigned char sC[4] = {255, 255, 255, 255};
+static inline void rlBegin(int) {}
+static inline void rlEnd() {}
+static inline bool rlCheckRenderBatchLimit(int) { return false; }
+static inline void rlColor4ub(unsigned char r, unsigned char g, unsigned char b, unsigned char a) { sC[0] = r; sC[1] = g; sC[2] = b; sC[3] = a; }
+static inline void rlNormal3f(float x, float y, float z) { sN[0] = x; sN[1] = y; sN[2] = z; }
+static inline void rlTexCoord2f(float u, float v) { sUV[0] = u; sUV[1] = v; }
+static inline void rlVertex3f(float x, float y, float z) {
+    auto& S = g3::gSink;
+    S.pos.insert(S.pos.end(), {x, y, z}); S.nrm.insert(S.nrm.end(), {sN[0], sN[1], sN[2]});
+    S.uv.insert(S.uv.end(), {sUV[0], sUV[1]}); S.col.insert(S.col.end(), {sC[0], sC[1], sC[2], sC[3]});
+}
+#else
 #include "raylib.h"
 #include "rlgl.h"
+#endif
 
 namespace g3 {
 struct Xf { float r[3][3]; float t[3]; float metal, rough; int special; };
