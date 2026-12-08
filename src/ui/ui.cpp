@@ -4,6 +4,9 @@
 #include "imgui.h"
 #include "raylib.h"
 #include "game.hpp"
+#include "paths.hpp"
+#include "updater.hpp"
+#include "version.hpp"
 
 static ImU32 col32(Col c, float a = 1) { return IM_COL32((int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255), (int)(a * 255)); }
 static ImVec4 vec4(const float* c, float a = 1) { return ImVec4(c[0], c[1], c[2], a); }
@@ -76,6 +79,60 @@ static void drawMenu() {
     ImGui::SetCursorPosX(bx); if (bigButton("Codex: the world", 260, 50)) G.mode = Mode::Codex;
     ImGui::SetCursorPosX(bx); if (bigButton("Quit", 260, 50)) G.quit = true;
     ImGui::End();
+    // the version, and what the updater is doing, in the bottom corner
+    update::Status u = update::status();
+    const char* note = u.state == update::State::Checking ? "checking for updates..."
+                     : u.state == update::State::UpToDate ? "the newest version"
+                     : u.state == update::State::Failed ? u.note.c_str() : "";
+    ImGui::SetNextWindowPos(ImVec2(10, H - 10), ImGuiCond_Always, ImVec2(0, 1));
+    ImGui::Begin("##version", nullptr, CLEAR | ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::TextDisabled("Project Walker %s%s%s", version::text(), *note ? "  -  " : "", note);
+    bool busy = u.state == update::State::Checking || u.state == update::State::Downloading || u.state == update::State::Installing || u.state == update::State::Installed;
+    if (!busy && ImGui::SmallButton("Check for updates")) update::checkNow();
+    ImGui::End();
+}
+
+// Updates aren't optional (as in PolyGun): while a newer version is being checked for or fetched, the main menu waits
+// behind this screen, and once it's installed the game restarts into it. Offline (or the check fails, or takes more
+// than 8 seconds), you play the version you have.
+static bool forcedUpdateScreen() {
+    update::Status u = update::status();
+    static double since = -1;
+    if (u.state == update::State::Checking && since < 0) since = GetTime();
+    bool checking = u.state == update::State::Checking && GetTime() - since < 8;
+    bool fetching = u.state == update::State::Downloading || u.state == update::State::Installing || u.state == update::State::Installed;
+    if (!checking && !fetching) return false;
+    static bool restartFailed = false;
+    if (u.state == update::State::Installed) {   // restart into the new version (once)
+        static bool asked = false;
+        if (!asked) { asked = true; if (update::restart()) G.quit = true; else restartFailed = true; }
+    }
+    float W = (float)G.screenW, H = (float)G.screenH;
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(12, 14, 18, 245));
+    ImGui::SetNextWindowPos(ImVec2(W / 2, H / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(460, 0));
+    ImGui::Begin("##forcedupdate", nullptr, PANEL | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::SetWindowFontScale(1.4f);
+    ImGui::TextColored(AMBER, "%s", checking ? "Checking for updates" : "Updating Project Walker");
+    ImGui::SetWindowFontScale(1.0f);
+    if (checking) ImGui::TextDisabled("One moment...");
+    else if (u.state == update::State::Downloading) ImGui::Text("Downloading %s...", u.latest.c_str());
+    else if (u.state == update::State::Installing) ImGui::Text("Installing %s...", u.latest.c_str());
+    else if (!restartFailed) ImGui::Text("%s is installed. Restarting...", u.latest.c_str());
+    else {   // (it couldn't start the new version itself: the player does)
+        ImGui::TextWrapped("%s is installed. Close the game and start it again to play it.", u.latest.c_str());
+        if (ImGui::Button("Quit", ImVec2(-1, 0))) G.quit = true;
+    }
+    float t = (float)GetTime(), bw = ImGui::GetContentRegionAvail().x;   // a bar sliding back and forth
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, ImVec2(p.x + bw, p.y + 4), IM_COL32(255, 255, 255, 25));
+    float f = 0.5f + 0.5f * std::sin(t * 2.5f), seg = bw * 0.25f;
+    dl->AddRectFilled(ImVec2(p.x + f * (bw - seg), p.y), ImVec2(p.x + f * (bw - seg) + seg, p.y + 4), ImGui::GetColorU32(AMBER));
+    ImGui::Dummy(ImVec2(bw, 10));
+    ImGui::TextDisabled("Your saved designs aren't touched.");
+    ImGui::End();
+    return true;
 }
 
 // ---------------------------------------------------------------- pick a side
@@ -340,10 +397,12 @@ static void tabFiles(MechDesign& d) {
     ImGui::SameLine(); if (ImGui::Button("Save")) G.saveDesign();
     if (!G.message.empty()) ImGui::TextColored(AMBER, "%s", G.message.c_str());
     title("Saved designs");
-    if (G.saved.empty()) ImGui::TextDisabled("Nothing saved yet. Designs are plain files in the designs folder, so you can share them.");
+    if (G.saved.empty()) ImGui::TextWrapped("Nothing saved yet. Designs are plain files in your Designs folder, so you can share them.");
     for (auto& n : G.saved) { if (ImGui::Selectable(n.c_str())) G.loadDesign(n); }
     ImGui::Spacing();
     if (ImGui::Button("Refresh list")) G.refreshSaved();
+    ImGui::SameLine(); if (ImGui::Button("Open the folder")) openFolder(designsFolder());
+    ImGui::TextDisabled("%s", designsFolder().c_str());
     (void)d;
 }
 
@@ -593,7 +652,7 @@ static void drawBattleOverlays() {
 
 void uiFrame() {
     switch (G.mode) {
-        case Mode::Menu: drawMenu(); break;
+        case Mode::Menu: if (!forcedUpdateScreen()) drawMenu(); break;
         case Mode::Pick: drawPick(); break;
         case Mode::Codex: drawCodex(); break;
         case Mode::Hangar: drawHangar(); break;

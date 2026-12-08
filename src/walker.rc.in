@@ -1,0 +1,32 @@
+// Windows version resource. GENERATED values come from CMakeLists.txt.
+#include <winver.h>
+// the program's icon: Explorer, the taskbar and the window (GLFW takes the icon named GLFW_ICON for its windows)
+GLFW_ICON ICON "@WALKER_ICON@"
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION  @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEFLAGSMASK   0x3fL
+FILEFLAGS       @WALKER_RC_FLAGS@
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     0x0L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "OAB Foundry"
+      VALUE "FileDescription", "Project Walker - design walkers and fight them"
+      VALUE "LegalCopyright", "Copyright (C) 2026 The One Armed Bandit"
+      VALUE "FileVersion", "@WALKER_VERSION@"
+      VALUE "ProductName", "Project Walker"
+      VALUE "ProductVersion", "@WALKER_VERSION@"
+      VALUE "InternalName", "walker"
+      VALUE "OriginalFilename", "walker.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

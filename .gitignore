@@ -2,3 +2,8 @@ build/
 *.png.tmp
 autosave.json
 build-win/
+build-linux/
+designs/
+*.zip
+ProjectWalker-Setup.exe
+ProjectWalker-Linux.tar.gz

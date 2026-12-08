@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 #include "rlgl.h"
+#include "paths.hpp"
 
 Game G;
 namespace fs = std::filesystem;
@@ -26,26 +27,26 @@ void Game::enterHangar(int f) {
 }
 
 // ------------------------------------------------------------ saving
-static std::string designsDir() { return "designs"; }
+static fs::path designsDir() { return fs::u8path(designsFolder()); }
 void Game::refreshSaved() {
     saved.clear();
     std::error_code ec;
     if (fs::exists(designsDir(), ec))
         for (auto& e : fs::directory_iterator(designsDir(), ec))
-            if (e.path().extension() == ".json") saved.push_back(e.path().stem().string());
+            if (e.path().extension() == ".json") saved.push_back(e.path().stem().u8string());
     std::sort(saved.begin(), saved.end());
 }
 void Game::saveDesign() {
     std::error_code ec; fs::create_directories(designsDir(), ec);
     std::string n; for (char c : saveName) if (isalnum((unsigned char)c) || c == '_' || c == '-' || c == ' ') n += c;
     if (n.empty()) n = "mech";
-    std::ofstream f(designsDir() + "/" + n + ".json");
+    std::ofstream f(designsDir() / fs::u8path(n + ".json"));
     f << designToJson(design);
-    message = f ? "Saved designs/" + n + ".json" : "Could not save.";
+    message = f ? "Saved " + n + " in your Designs folder." : "Could not save.";
     refreshSaved();
 }
 void Game::loadDesign(const std::string& name) {
-    std::ifstream f(designsDir() + "/" + name + ".json");
+    std::ifstream f(designsDir() / fs::u8path(name + ".json"));
     std::stringstream ss; ss << f.rdbuf();
     MechDesign d;
     if (designFromJson(ss.str(), d)) { design = d; saveName = name; hVis = MechVis(); message = "Loaded " + name; }

@@ -28,3 +28,18 @@ See README.md for the feature list, controls, build commands and source layout.
 - `Battle::step` is deterministic for a given seed and inputs (the tests check this). The app steps it at 120 Hz.
 - Rendering is raylib immediate mode through `g3::` (draw3d.cpp): convex solids, normals from geometry, one sun.
   Backface culling is off. Batch size is raised to 12000 elements in CMakeLists.txt.
+- Installing and updating (ported from PolyGun, names changed): version in CMakeLists.txt (`project VERSION`,
+  `WALKER_STAGE`) -> generated `version.hpp` (`version::text()`); `tools/version.sh` prints it for scripts. Pushing a
+  raised version to main publishes a PUBLIC release in this repository (release.yml): `ProjectWalker-Setup.exe` (NSIS,
+  per-user, `$LOCALAPPDATA\Programs\ProjectWalker`, HKCU `Uninstall\ProjectWalker`), `ProjectWalker-<v>.zip` (one
+  folder; what the Windows updater takes), `ProjectWalker-Linux.tar.gz` (folder `ProjectWalker`, binary `walker`) and
+  `install-linux.sh` (`~/.local/share/projectwalker`, command `projectwalker`). `update::start()` at launch (not for
+  screenshot runs unless `WALKER_UPDATE_API` is set); the menu waits behind `forcedUpdateScreen` while it checks (up to
+  8 s) or fetches, then restarts into the new version. Env `WALKER_NO_UPDATE`, `WALKER_UPDATE_API=<url of a release
+  JSON>` (testing), `WALKER_PORTABLE` (no Documents folder), install script `WALKER_FROM`, `WALKER_GITHUB_API/WEB`.
+  Player files: `paths.cpp` Documents/OAB Foundry/Project Walker/Designs (old `designs/` next to the game moved over).
+  Tested here: the Linux in-game update (0.1.0 -> a fake 0.1.1 from a local server, restarted into it), install script
+  install / --update / --uninstall. The Windows side is PolyGun's tested code with names changed, not run here (no Wine).
+  The icon (`tools/make_icon.py` -> assets/logo/walker.ico/.png) is a placeholder.
+- Each version bump makes a public release that every player's copy updates to: only raise it when the owner wants a
+  release out, and add a short CHANGELOG.md section (in game terms) first.

@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
-project(ProjectWalker VERSION 0.0.1 LANGUAGES C CXX)
+# ---- version: the one place to change it. Raising it and pushing publishes a release (.github/workflows/release.yml):
+# a Windows installer and zip, and the Linux package. Every installed copy updates itself to it.
+project(ProjectWalker VERSION 0.1.0 LANGUAGES C CXX)
+set(WALKER_STAGE "alpha" CACHE STRING "Release stage: dev, alpha, beta, rc, or empty for a release")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -17,12 +20,28 @@ else()
   set(WALKER_BUILD_APP ${WALKER_NATIVE_APP})
 endif()
 
+if(WALKER_STAGE)
+  set(WALKER_VERSION "${PROJECT_VERSION}-${WALKER_STAGE}")
+else()
+  set(WALKER_VERSION "${PROJECT_VERSION}")
+endif()
+set(WALKER_BUILD "")
+find_package(Git QUIET)
+if(GIT_FOUND AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git)
+  execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+                  OUTPUT_VARIABLE WALKER_BUILD OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+configure_file(src/core/version.hpp.in ${CMAKE_CURRENT_BINARY_DIR}/generated/version.hpp @ONLY)
+message(STATUS "Project Walker ${WALKER_VERSION} ${WALKER_BUILD}")
+
+find_package(Threads REQUIRED)   # the updater checks on a background thread
 file(GLOB CORE_SRC CONFIGURE_DEPENDS src/core/*.cpp)
 file(GLOB APP_SRC  CONFIGURE_DEPENDS src/app/*.cpp)
 file(GLOB UI_SRC   CONFIGURE_DEPENDS src/ui/*.cpp)
 
 add_library(walker_core STATIC ${CORE_SRC})
-target_include_directories(walker_core PUBLIC src/core ${TP}/json)
+target_include_directories(walker_core PUBLIC src/core ${TP}/json ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(walker_core PUBLIC Threads::Threads)
 
 if(WALKER_BUILD_APP)
   add_library(raylib STATIC
@@ -48,11 +67,25 @@ if(WALKER_BUILD_APP)
   add_library(walker_app STATIC ${APP_SRC})
   target_include_directories(walker_app PUBLIC src src/app src/ui)
   target_link_libraries(walker_app PUBLIC walker_core raylib imgui)
+  if(WIN32)
+    target_link_libraries(walker_app PUBLIC winhttp shell32)   # the updater; Documents and "open the folder"
+  endif()
 
   add_library(walker_ui STATIC ${UI_SRC})
   target_link_libraries(walker_ui PUBLIC walker_app imgui)
 
-  add_executable(walker src/main.cpp)
+  set(WALKER_EXTRA_SRC "")
+  if(WIN32)   # the icon, and the version shown in the .exe's Properties > Details
+    enable_language(RC)
+    set(WALKER_RC_FLAGS 0x0L)
+    if(WALKER_STAGE)
+      set(WALKER_RC_FLAGS 0x2L)  # VS_FF_PRERELEASE
+    endif()
+    set(WALKER_ICON ${CMAKE_CURRENT_SOURCE_DIR}/assets/logo/walker.ico)
+    configure_file(src/walker.rc.in ${CMAKE_CURRENT_BINARY_DIR}/generated/walker.rc @ONLY)
+    set(WALKER_EXTRA_SRC ${CMAKE_CURRENT_BINARY_DIR}/generated/walker.rc)
+  endif()
+  add_executable(walker src/main.cpp ${WALKER_EXTRA_SRC})
   target_link_libraries(walker PRIVATE walker_ui walker_app walker_core imgui raylib)
   if(WIN32)
     set_target_properties(walker PROPERTIES WIN32_EXECUTABLE ON)

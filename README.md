@@ -5,7 +5,13 @@ Pick one of five world powers, design a walker in the workshop, then take it int
 
 ## Play
 
-- **Windows:** download `ProjectWalker-windows.zip` from the latest release (or the build artefact), unzip, run `walker.exe`.
+- **Windows 10/11:** download `ProjectWalker-Setup.exe` from the [latest release](https://github.com/LusciousLuchs/ProjectWalkerTank/releases/latest)
+  and run it (no administrator rights needed; Windows may warn that it's unsigned: More info > Run anyway). Or take the
+  zip, unzip it anywhere and run `walker.exe`.
+- **Linux (64-bit):** `curl -fsSL https://github.com/LusciousLuchs/ProjectWalkerTank/releases/latest/download/install-linux.sh | bash`,
+  then `projectwalker` (or the app menu). `projectwalker --uninstall` removes it.
+- **Updates:** the game updates itself each time it starts (as PolyGun does). Saved designs live in
+  Documents/OAB Foundry/Project Walker/Designs and are never touched by installing, updating or uninstalling.
 - **Build it yourself:** see *Building* below.
 
 ### Controls (battle)
@@ -42,7 +48,7 @@ In the workshop, drag with the left mouse button to orbit the mech and use the w
 - **The workshop**: chassis; a weapon on each hardpoint (small / medium / large slots; a bigger slot takes a smaller gun)
   in two fire groups; armour tier, reactor, shield generator, heat sinks; hull shape, cockpit, leg style, armour plating,
   ten detail parts, three paint colours, five patterns, emblems and a hull number. Live stats: load, speed, shields,
-  armour, structure, firepower, range, power and heat, with warnings. Designs save as JSON in `designs/`.
+  armour, structure, firepower, range, power and heat, with warnings. Designs save as JSON in Documents/OAB Foundry/Project Walker/Designs.
 - **17 weapons**: machine guns, autocannons, scatter cannons, lasers, railguns, rockets, guided missiles, a howitzer,
   plus each faction's signature weapon.
 - **Combat**: shields soak damage first and recharge out of fire (lasers strip them fast, bullets and railguns glance off);
@@ -65,6 +71,14 @@ cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake-mingw-toolchain.cmake && cm
 Screenshots without a display: `xvfb-run walker --scene battle --demo --faction 2 --legs 3 --size 2 --frames 600 --shot out.png`
 (`--scene menu|pick|codex|hangar|setup|battle`, `--legs L`, `--size S`, `--enemy F`, `--count N`, `--seed S`, `--window WxH`).
 
+## Releases
+
+The version is set in one place, `project(ProjectWalker VERSION x.y.z)` and `WALKER_STAGE` in CMakeLists.txt. Raising it
+and pushing to main runs `.github/workflows/release.yml`: tests, the Windows zip and installer (`tools/make_windows_zip.sh`,
+`tools/make_installer.sh`, `installer/walker.nsi`), the Linux package (`tools/make_linux_package.sh`) and
+`installer/install-linux.sh`, published as a public GitHub release with the newest section of CHANGELOG.md as its notes.
+Installed copies find it through `src/app/updater.cpp` and update themselves.
+
 ## Source layout
 
 ```
@@ -76,6 +90,8 @@ src/app/    raylib
   draw3d.*    flat-shaded low-poly primitives with a transform stack
   mechgfx.*   building a mech from its design; the walking gait and leg IK
   game.*      screens, cameras, effects, the battle view
+  updater.*   the self-updater (from PolyGun): GitHub releases, WinHTTP + zip on Windows, curl + tar on Linux
+  paths.*     the player's folder in Documents
 src/ui/     Dear ImGui: menu, faction pick, codex, workshop, deployment, battle HUD
 src/main.cpp
 tests/      core tests and the balance sweep

@@ -1,0 +1,106 @@
+# Publishes a downloadable build whenever the game's version goes up (ported from PolyGun's release workflow).
+# Raise the version in CMakeLists.txt (project(ProjectWalker VERSION x.y.z)) and push: this checks the tests pass,
+# builds the Windows installer and zip (the zip is what the game's updater downloads; the installer is for new
+# players) and the Linux package with its install script, and puts them on this repository's Releases page as
+# "Project Walker x.y.z-stage", with the newest section of CHANGELOG.md as its notes. A version that already has a
+# release is skipped, so ordinary pushes do nothing. The game's updater (src/app/updater.hpp) reads the newest release here.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [CMakeLists.txt, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      full: ${{ steps.v.outputs.full }}
+      skip: ${{ steps.v.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          full=$(tools/version.sh)
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          if gh release view "v$full" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$full is already released: nothing to do."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Tests
+        if: steps.v.outputs.skip != '1'
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+          ./build/walker_tests
+
+  # The native Linux build, on an older Ubuntu so it runs on older distributions too (it needs the C library of the
+  # system it was built on, or newer). Packed as ProjectWalker-Linux.tar.gz for installer/install-linux.sh.
+  linux:
+    needs: check
+    if: needs.check.outputs.skip != '1'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake g++ libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+          cmake -S . -B build-linux -DWALKER_NATIVE_APP=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux -j --target walker
+          tools/make_linux_package.sh build-linux/walker .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: ProjectWalker-Linux.tar.gz
+
+  windows:
+    needs: [check, linux]
+    if: needs.check.outputs.skip != '1'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows build (MinGW-w64)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q g++-mingw-w64-x86-64-posix nsis zip
+          cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake-mingw-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-win -j --target walker
+      - name: Zip, installer and notes
+        run: |
+          tools/make_windows_zip.sh build-win/walker.exe .
+          tools/make_installer.sh build-win/walker.exe .
+          # the release notes: the changelog's newest section, and how to install it
+          awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +2 > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ### Install
+          - **Windows 10/11:** download **ProjectWalker-Setup.exe** below and run it. No administrator rights needed; it adds a Start menu entry, and the game updates itself from then on. (Windows may warn that it's unsigned: More info > Run anyway.) Prefer no installer? Take the zip, unzip it anywhere and run walker.exe.
+          - **Linux (64-bit):** open a terminal and run
+            `curl -fsSL https://github.com/LusciousLuchs/ProjectWalkerTank/releases/latest/download/install-linux.sh | bash`
+            It adds Project Walker to your app menu and a `projectwalker` command, and updates itself each time you start it. `projectwalker --uninstall` removes it.
+          - **Already playing?** The game updates itself; nothing to download.
+          - Your saved designs live in Documents/OAB Foundry/Project Walker and are never touched by installing, updating or uninstalling.
+          NOTES
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+      - name: Publish the release
+        run: |
+          full="${{ needs.check.outputs.full }}"
+          cp installer/install-linux.sh install-linux.sh
+          gh release create "v$full" ProjectWalker-Setup.exe "ProjectWalker-$full.zip" ProjectWalker-Linux.tar.gz install-linux.sh \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Project Walker $full" --notes-file notes.md --latest

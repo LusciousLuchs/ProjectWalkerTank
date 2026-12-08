@@ -1,11 +1,15 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <string>
 #include "raylib.h"
 #include "rlImGui.h"
 #include "imgui.h"
 #include "game.hpp"
 #include "ui.hpp"
+#include "paths.hpp"
+#include "updater.hpp"
+#include "version.hpp"
 
 // Command line (for screenshots and tests):
 //   --shot out.png --frames N --scene menu|pick|hangar|battle --faction F --legs L --size S --enemy F --seed S --window WxH
@@ -29,8 +33,12 @@ int main(int argc, char** argv) {
         else if (is("--window")) sscanf(argv[++i], "%dx%d", &W, &H);
         else if (!strcmp(argv[i], "--demo")) demo = true;
     }
+    initAppFolder();
+    update::cleanup();   // the program file the last update moved aside
+    // (always: updates aren't optional; not for screenshot runs, unless testing the updater)
+    if (!shot || std::getenv("WALKER_UPDATE_API")) update::start();
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
-    InitWindow(W, H, "Project Walker");
+    InitWindow(W, H, (std::string("Project Walker ") + version::text()).c_str());
     SetWindowMinSize(960, 600);
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);

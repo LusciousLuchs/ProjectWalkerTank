@@ -1,0 +1,23 @@
+# Checks every push: the game's rules (core) build and their tests pass, and the Windows build still compiles.
+name: build
+
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build -j
+      - run: ./build/walker_tests
+
+  windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q g++-mingw-w64-x86-64-posix
+      - run: cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake-mingw-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-win -j --target walker
+      - uses: actions/upload-artifact@v4
+        with: { name: walker-windows, path: build-win/walker.exe }
