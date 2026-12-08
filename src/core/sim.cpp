@@ -226,6 +226,7 @@ static void damageMech(Battle& b, Mech& m, float dmg, V3 from, int owner, FireKi
     // shields first: lasers burn through them, kinetic rounds glance off
     if (m.shield > 0) {
         float sd = dmg * vsShield(kind);
+        if (m.stats.shieldMirror && (kind == FireKind::Beam || kind == FireKind::Plasma)) sd = dmg * 0.8f;   // (Kagami)
         m.shieldFlash = 0.25f;
         if (sd <= m.shield) { m.shield -= sd; return; }
         dmg *= (sd - m.shield) / sd;

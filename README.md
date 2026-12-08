@@ -50,7 +50,8 @@ and the research costs are placeholders: the workbook leaves them open.
   - **The Confederación de Gran Colombia** (South America): kinetic weapons. No lasers or plasma; the 60 mm gun at
     tier 2 and the only railguns (experimental at tier 3, advanced at tier 4).
   - **The Grand Empire of the Rising Sun** (Japan, South Korea, Oceania): shields a tier before everyone else and the
-    Bulwark shield array. The Type 25 chain gun at tier 1, 105/120 mm cannons.
+    Bulwark shield array (tier 3) and the Kagami mirror array (tier 4, lasers and plasma glance off it): the most
+    advanced shields of any power. The Type 25 chain gun at tier 1, 105/120 mm cannons.
 - **Walker classes:** biped, tripod, quadruped, hexapod and octopod, researched in that order by every faction. Leg
   count and size (light, medium, heavy, super-heavy) are separate choices in any combination.
   - **Legs** (2, 3, 4, 6 or 8): fewer legs are faster and more agile; more legs carry more weight, hold the guns

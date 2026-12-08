@@ -685,7 +685,7 @@ static void tabSystems(MechDesign& d) {
     for (int i = 0; i < 3; i++) { if (ImGui::RadioButton(REACTOR_NAMES[i], d.reactorTier == i)) d.reactorTier = i; }
     ImGui::Spacing(); ImGui::TextUnformatted("Shield generator");
     Unlocks u = G.unlocks();
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i <= MAX_SHIELD; i++) {
         if (!u.shieldOk(i)) continue;
         if (ImGui::RadioButton(shieldName(i), d.shieldTier == i)) d.shieldTier = i;
     }

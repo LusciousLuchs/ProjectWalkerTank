@@ -666,7 +666,8 @@ void Game::draw3D() {
         const Chassis& c = chassisOf(m.design);
         float k = m.shieldFlash / 0.25f * (0.4f + 0.6f * m.shield / m.shieldMax);
         g3::reset(); g3::setEmissive(true, 0.6f); g3::translate(m.x, c.height * 0.5f, m.z);
-        g3::ellipsoid(c.radius * 1.25f, c.height * 0.62f, c.radius * 1.35f, 10, 20, {0.10f * k, 0.35f * k, 0.55f * k});
+        Col sc = m.stats.shieldMirror ? Col{0.50f * k, 0.44f * k, 0.30f * k} : Col{0.10f * k, 0.35f * k, 0.55f * k};   // Kagami: a silver-gold sheen
+        g3::ellipsoid(c.radius * 1.25f, c.height * 0.62f, c.radius * 1.35f, 10, 20, sc);
         g3::setEmissive(false);
     }
     rlEnableDepthMask(); EndBlendMode();

@@ -85,7 +85,7 @@ static const Faction TABLE[FACTION_COUNT] = {
         "energy shields while every other army was still bolting on steel. Its gunners favour light, precise "
         "chain guns and, later, the big Western-pattern cannons.",
         Trait::Shields, "Shield doctrine",
-        "The Empire researches energy shields a tier before everyone else, and only it builds the Bulwark shield array.",
+        "The most advanced shields in the world: the Empire researches shields a tier before everyone else, and only it builds the Bulwark array (tier 3) and the Kagami mirror array (tier 4), which lasers and plasma glance off.",
         {"The Korean peninsula", "The home islands", "The Coral Sea", "The Australian outback"},
         {},
         {0.88f, 0.88f, 0.86f}, {0.16f, 0.18f, 0.24f}, {0.78f, 0.10f, 0.14f}

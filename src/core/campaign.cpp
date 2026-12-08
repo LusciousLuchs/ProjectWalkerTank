@@ -31,7 +31,10 @@ std::vector<ResearchItem> researchTree(FactionId f) {
     std::vector<S> sh = {
         {1, em ? 2 : 3, "A rechargeable energy shield that soaks damage before the armour. Lasers burn through it, kinetic rounds glance off."},
         {2, em ? 3 : 4, "A bigger shield generator: much more shield, at more power and weight."}};
-    if (em) sh.push_back({3, 4, "The Empire's own Bulwark array: the strongest shield in the world, and it recharges faster."});
+    if (em) {   // the Empire's own: at every tier its best shield outclasses anyone else's
+        sh.push_back({3, 3, "The Empire's Bulwark array: more shield than any other army can build, and it recharges faster."});
+        sh.push_back({4, 4, "The Empire's Kagami mirror array: as strong as the Bulwark, back up sooner and faster, and lasers and plasma glance off it instead of burning through."});
+    }
     for (auto& s : sh) {
         ResearchItem it; it.id = std::string("shield:") + std::to_string(s.t); it.name = shieldName(s.t); it.desc = s.desc;
         it.tier = s.tier; it.kind = ResearchKind::Shield; it.ref = s.t; it.starter = false; it.cost = RESEARCH_COST[s.tier];

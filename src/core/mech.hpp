@@ -114,11 +114,12 @@ constexpr float FLAK_GROUND_MUL = 0.65f;   // flak's armour-piercing shells agai
 const char* kindName(FireKind k);
 
 // What a player (or an enemy) may use: everything in the sandbox, what has been researched in the campaign.
+constexpr int MAX_SHIELD = 4;   // shield generators: 0 none .. 4 the Kagami mirror array
 struct Unlocks {
     bool all = true;
     std::vector<std::string> weapons;   // weapon ids
     unsigned legs = 0x1F;               // ChassisId bits
-    int maxShield = 3;                  // highest shield generator (0 none .. 3 Bulwark array)
+    int maxShield = MAX_SHIELD;         // highest shield generator (0 none .. 4 Kagami array)
     bool weapon(const WeaponDef& w) const;
     bool legOk(int legType) const { return all || (legs >> legType & 1); }
     bool shieldOk(int tier) const { return all || tier <= maxShield; }
@@ -138,7 +139,7 @@ struct MechDesign {
     // build
     int armorTier = 1;        // 0 light, 1 standard, 2 heavy, 3 bulwark
     int reactorTier = 1;      // 0 compact, 1 standard, 2 overdriven
-    int shieldTier = 0;       // 0 none, 1 standard, 2 heavy, 3 Bulwark array (researched)
+    int shieldTier = 0;       // 0 none, 1 standard, 2 heavy, 3 Bulwark array, 4 Kagami mirror array (both the Empire's)
     int heatSinks = 2;
     std::vector<Mount> mounts;
     // look
@@ -158,6 +159,7 @@ struct MechStats {
     float armor = 0, structure = 0;
     float shield = 0, shieldRegen = 0, shieldDelay = 3;   // points, points/s, seconds without hits before it recharges
     float shieldPower = 0;
+    bool shieldMirror = false;   // the Kagami array: lasers and plasma glance off it like bullets
     float speed = 0, turn = 0, torsoTurn = 0, stability = 1;
     float power = 0, powerUse = 0, powerFactor = 1;
     float heatCap = 0, cooling = 0, heatPerSec = 0;

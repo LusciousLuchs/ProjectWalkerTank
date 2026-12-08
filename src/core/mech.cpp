@@ -196,8 +196,8 @@ const char* kindName(FireKind k) {
     return N[(int)k];
 }
 const char* shieldName(int t) {
-    static const char* N[4] = {"None", "Standard shield generator", "Heavy shield generator", "Bulwark shield array"};
-    return N[std::clamp(t, 0, 3)];
+    static const char* N[5] = {"None", "Standard shield generator", "Heavy shield generator", "Bulwark shield array", "Kagami mirror array"};
+    return N[std::clamp(t, 0, MAX_SHIELD)];
 }
 
 // ====================================================================== stats
@@ -222,8 +222,9 @@ MechStats computeStats(const MechDesign& d) {
     const Chassis& c = chassisOf(d);
     const TechProfile& t = faction(d.faction).tech;
     MechStats s;
-    int at = std::clamp(d.armorTier, 0, 3), rt = std::clamp(d.reactorTier, 0, 2), st = std::clamp(d.shieldTier, 0, 3);
-    static const float SH_PTS[4] = {0, 0.45f, 0.80f, 1.10f}, SH_MASS[4] = {0, 0.03f, 0.07f, 0.08f}, SH_PWR[4] = {0, 0.15f, 0.35f, 0.40f};
+    int at = std::clamp(d.armorTier, 0, 3), rt = std::clamp(d.reactorTier, 0, 2), st = std::clamp(d.shieldTier, 0, MAX_SHIELD);
+    // none, standard, heavy, Bulwark (Empire), Kagami (Empire: also turns lasers and plasma aside)
+    static const float SH_PTS[5] = {0, 0.45f, 0.80f, 1.10f, 1.10f}, SH_MASS[5] = {0, 0.03f, 0.07f, 0.08f, 0.09f}, SH_PWR[5] = {0, 0.15f, 0.35f, 0.40f, 0.45f};
     float wMass = 0, wPower = 0, wCost = 0, dps = 0, alpha = 0, rangeW = 0, rangeSum = 0, maxR = 0, heat = 0;
     for (auto& m : d.mounts) {
         const WeaponDef* w = findWeapon(m.weapon);
@@ -245,8 +246,9 @@ MechStats computeStats(const MechDesign& d) {
     s.armor = c.armor * ARMOR_PTS[at] * t.armor;
     s.structure = c.structure;
     s.shield = c.armor * SH_PTS[st] * t.shield;
-    s.shieldRegen = s.shield * (st == 3 ? 0.12f : 0.08f);
-    s.shieldDelay = st >= 2 ? 3.5f : 3.0f;   // the Bulwark array (3) also recharges faster (below)
+    s.shieldRegen = s.shield * (st == 4 ? 0.14f : st == 3 ? 0.12f : 0.08f);   // the Empire's arrays recharge faster
+    s.shieldDelay = st == 4 ? 2.5f : st >= 2 ? 3.5f : 3.0f;
+    s.shieldMirror = st == 4;
     s.shieldPower = c.power * SH_PWR[st];
     // Heavier than the legs are rated for: slower and clumsier, never blocked.
     float load = s.loadRatio;
@@ -316,7 +318,7 @@ MechDesign autoDesign(FactionId f, ChassisId cid, SizeId size, Rng& rng, int qua
     d.reactorTier = 1; d.heatSinks = 2 + quality;
     // the best shield generator this faction has (in the sandbox: a standard one now and then)
     int sh = 0;
-    for (int t = 3; t >= 1; t--) if (u.shieldOk(t) && (t < 3 || f == FactionId::Empire)) { sh = t; break; }
+    for (int t = MAX_SHIELD; t >= 1; t--) if (u.shieldOk(t) && (t < 3 || f == FactionId::Empire)) { sh = t; break; }
     if (u.all) sh = rng.chance(0.5f) ? 1 : 0;
     d.shieldTier = sh;
     Trait tr = faction(f).trait;
@@ -385,7 +387,7 @@ bool designFromJson(const std::string& text, MechDesign& out) {
     d.size = std::clamp(j.value("size", defaultSize(d.legType)), 0, SIZE_COUNT - 1);
     d.armorTier = std::clamp(j.value("armorTier", 1), 0, 3);
     d.reactorTier = std::clamp(j.value("reactorTier", 1), 0, 2);
-    d.shieldTier = std::clamp(j.value("shieldTier", 0), 0, 3);
+    d.shieldTier = std::clamp(j.value("shieldTier", 0), 0, MAX_SHIELD);
     d.heatSinks = std::clamp(j.value("heatSinks", 2), 0, 8);
     d.hullStyle = j.value("hullStyle", 0); d.cockpit = j.value("cockpit", 0); d.legStyle = j.value("legStyle", 0);
     d.pattern = j.value("pattern", 0); d.emblem = j.value("emblem", 1); d.plating = j.value("plating", 1);
