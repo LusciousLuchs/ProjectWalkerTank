@@ -63,6 +63,14 @@ See README.md for the feature list, controls, build commands and source layout.
 - **Godot port (the owner, Dec 2026: "can we port this to Godot"; chose "port now").** Godot 4: the rules
   (`src/core`: battle, mechs, hull, campaign, factions) stay C++ as a GDExtension; screens, visuals and sound are rebuilt
   in Godot. The legs designer (phase 2) and the sound design are built in Godot, after the port.
+  Layout: `gdext/` (the extension: `WalkerRules` static calls into core, `WalkerMech` a MeshInstance3D that walks a
+  design; register.cpp), `godot/` (the Godot 4.7 project: `walker.gdextension`, scenes, scripts, `shaders/walker.gdshader`
+  which reads g3's material code). The 3D models are not redrawn: draw3d/mechgfx/unitgfx compile with `WALKER_G3_SINK`
+  (g3 collects triangles instead of calling rlgl) and `gdext/convert.cpp` turns them into an ArrayMesh each frame
+  (winding flipped for Godot). Build: `cmake -S . -B build-gd -DWALKER_GODOT=ON` (godot-cpp 10.0.0-stable by
+  FetchContent, `FETCHCONTENT_SOURCE_DIR_GODOTCPP` for a local copy; API 4.7) then `cmake --build build-gd --target
+  walker_gd` -> `godot/bin/libwalker.linux.x86_64.so`. Run: `godot --path godot`; screenshots: `godot --path godot
+  --resolution 1440x810 -- --shot out.png --frames 30 [--yaw Y --still 1 --faction F]` under xvfb (Vulkan on lavapipe).
 - **Sound design (the owner, Dec 2026: "the sound design is kind of just non-existent").** Direction: **mixed by
   faction** (each power sounds different, e.g. Sankofa rough and diesel, Empire clean and electric, Pact rugged
   hardware). Source: **free-for-commercial-use licensed libraries** (CC0 and similar), layered and processed per

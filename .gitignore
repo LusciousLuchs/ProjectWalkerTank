@@ -8,3 +8,8 @@ designs/
 ProjectWalker-Setup.exe
 ProjectWalker-Linux.tar.gz
 build-vk/
+build-gd/
+build-gd-win/
+godot/.godot/
+godot/bin/*.so
+godot/bin/*.dll
