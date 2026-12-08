@@ -369,14 +369,14 @@ static void playerThink(Battle& b, Mech& m, float dt, const PlayerInput& in) {
 
 // ------------------------------------------------------------------ support
 bool Battle::callOrbital(Mech& m, V3 target) {
-    if (!faction(m.design.faction).tech.orbital || m.orbitalCd > 0 || !m.alive) return false;
+    if (!(faction(m.design.faction).tech.orbital || cfg.supportForAll) || m.orbitalCd > 0 || !m.alive) return false;
     Strike s; s.target = target; s.owner = m.id; s.team = m.team; s.t = ORBITAL_DELAY;
     strikes.push_back(s); m.orbitalCd = ORBITAL_CD;
     if (m.player) log.push_back("Orbital strike inbound");
     return true;
 }
 bool Battle::callAir(Mech& m, V3 target) {
-    if (!faction(m.design.faction).tech.airSupport || m.airCd > 0 || !m.alive) return false;
+    if (!(faction(m.design.faction).tech.airSupport || cfg.supportForAll) || m.airCd > 0 || !m.alive) return false;
     // two bombers come in from behind the caller and pass over the target
     float dx = target.x - m.x, dz = target.z - m.z, l = std::hypot(dx, dz);
     if (l < 1) { dx = std::sin(m.torsoYaw); dz = std::cos(m.torsoYaw); l = 1; }

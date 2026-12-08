@@ -1,5 +1,6 @@
 #include "ui.hpp"
 #include <cmath>
+#include <string>
 #include <algorithm>
 #include "imgui.h"
 #include "raylib.h"
@@ -150,13 +151,15 @@ static void drawPick() {
         ImGui::Dummy(ImVec2(0, 18));
         ImGui::PushStyleColor(ImGuiCol_Text, AMBER); ImGui::TextWrapped("%s", f.name); ImGui::PopStyleColor();
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)); ImGui::TextWrapped("\"%s\"", f.tagline); ImGui::PopStyleColor();
-        ImGui::Text("Technology  %d / 10", f.techLevel);
-        ImGui::ProgressBar(f.techLevel / 10.0f, ImVec2(-1, 8), "");
+        if (f.techLevel > 0) {
+            ImGui::Text("Technology  %d / 10", f.techLevel);
+            ImGui::ProgressBar(f.techLevel / 10.0f, ImVec2(-1, 8), "");
+        }
         ImGui::Spacing();
         ImGui::TextWrapped("%s", f.lore);
         ImGui::Spacing();
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.55f, 1)); ImGui::TextWrapped("+ %s", f.strengths); ImGui::PopStyleColor();
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.55f, 0.50f, 1)); ImGui::TextWrapped("- %s", f.weaknesses); ImGui::PopStyleColor();
+        if (*f.strengths) { ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.55f, 1)); ImGui::TextWrapped("+ %s", f.strengths); ImGui::PopStyleColor(); }
+        if (*f.weaknesses) { ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.55f, 0.50f, 1)); ImGui::TextWrapped("- %s", f.weaknesses); ImGui::PopStyleColor(); }
         ImGui::Spacing();
         const WeaponDef* sw = findWeapon(f.signatureWeapon);
         if (sw) ImGui::TextWrapped("Signature weapon: %s", sw->name);
@@ -185,10 +188,20 @@ static void drawCodex() {
                 const Faction& f = faction(i);
                 if (ImGui::CollapsingHeader(f.name, ImGuiTreeNodeFlags_DefaultOpen)) {
                     ImGui::TextWrapped("%s", f.lore);
-                    ImGui::TextDisabled("Strengths: %s", f.strengths); ImGui::TextDisabled("Weaknesses: %s", f.weaknesses);
+                    if (*f.strengths) ImGui::TextDisabled("Strengths: %s", f.strengths);
+                    if (*f.weaknesses) ImGui::TextDisabled("Weaknesses: %s", f.weaknesses);
+                    // only what differs from the baseline
                     const TechProfile& t = f.tech;
-                    ImGui::Text("Armour x%.2f  Shields x%.2f  Cannons x%.2f  Energy x%.2f  Missiles x%.2f", t.armor, t.shield, t.cannon, t.energy, t.missile);
-                    ImGui::Text("Reactor x%.2f  Speed x%.2f  Cooling x%.2f  Fire control x%.2f  Cost x%.2f%s%s", t.power, t.speed, t.cooling, t.accuracy, t.cost, t.orbital ? "  + Orbital strike" : "", t.airSupport ? "  + Air support" : "");
+                    std::string line;
+                    auto add = [&](const char* n, float v) { if (std::fabs(v - 1) > 1e-3f) { char b[48]; snprintf(b, sizeof b, "%s x%.2f  ", n, v); line += b; } };
+                    add("Armour", t.armor); add("Shields", t.shield); add("Cannons", t.cannon); add("Energy", t.energy); add("Missiles", t.missile);
+                    add("Reactor", t.power); add("Speed", t.speed); add("Turning", t.turn); add("Cooling", t.cooling); add("Fire control", t.accuracy);
+                    add("Range", t.range); add("Guidance", t.homing); add("Cost", t.cost);
+                    if (t.regen > 0) line += "Field repairs  ";
+                    if (t.deathBlast > 0) line += "Reactors explode  ";
+                    if (t.orbital) line += "Orbital strike  ";
+                    if (t.airSupport) line += "Air support  ";
+                    if (!line.empty()) ImGui::Text("%s", line.c_str());
                 }
             }
             ImGui::EndTabItem();
@@ -438,8 +451,8 @@ static void statsPanel(const MechDesign& d) {
     ImGui::Separator();
     ImGui::TextColored(AMBER, "%s", f.name);
     ImGui::PushTextWrapPos(0);
-    ImGui::TextDisabled("+ %s", f.strengths);
-    ImGui::TextDisabled("- %s", f.weaknesses);
+    if (*f.strengths) ImGui::TextDisabled("+ %s", f.strengths);
+    if (*f.weaknesses) ImGui::TextDisabled("- %s", f.weaknesses);
     ImGui::PopTextWrapPos();
 }
 
@@ -503,7 +516,8 @@ static void drawSetup() {
     }
     const Faction& f = faction(b.enemyFaction);
     ImGui::Spacing(); ImGui::TextWrapped("%s", f.lore); ImGui::Spacing();
-    ImGui::TextDisabled("+ %s", f.strengths); ImGui::TextDisabled("- %s", f.weaknesses);
+    if (*f.strengths) ImGui::TextDisabled("+ %s", f.strengths);
+    if (*f.weaknesses) ImGui::TextDisabled("- %s", f.weaknesses);
     ImGui::Separator();
     ImGui::SliderInt("Enemy budget", &b.enemyCount, 1, 8);
     ImGui::Checkbox("Equal budgets (cheaper factions field more walkers)", &b.budget);

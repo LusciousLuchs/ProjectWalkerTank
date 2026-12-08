@@ -22,6 +22,13 @@ See README.md for the feature list, controls, build commands and source layout.
 - The Chinese-led bloc is **The Tianxia Compact** (the owner's choice; "Tianxia" in the HUD), formerly "The Eastern Coalition".
 - Africa is **The Sankofa League** (the owner's choice, an homage to Ghana; "Sankofa" in the HUD), formerly "The African Union".
 
+**Balance reset (Dec 2026, the owner: "we're gonna change up the balance, so remove all strengths and weaknesses for
+now").** Every faction now has the neutral TechProfile (all x1, no field repairs, no exploding reactors, no orbital or
+air support), empty strengths/weaknesses and tech level 0; the UI hides those lines. The brief above is parked until
+the new balance is designed; the old numbers are in commit adf5f72. Still faction-specific: lore, liveries, each
+faction's signature weapon (and the railgun is still Tianxia-only), and the loadouts the AI builds for each faction.
+`BattleConfig::supportForAll` keeps the orbital test running.
+
 ## Technical notes
 - Coordinates: y up, yaw 0 faces +z, positive yaw turns toward +x. A mech's local +x is its LEFT (hardpoint labels
   follow that), and `PlayerInput::strafe` positive moves toward +x.

@@ -67,6 +67,7 @@ constexpr float ORBITAL_DELAY = 2.8f, ORBITAL_RADIUS = 16, ORBITAL_DAMAGE = 320,
 
 struct BattleConfig {
     MechDesign player;
+    bool supportForAll = false;   // (tests) everyone may call orbital and air strikes, whatever their faction
     int enemyFaction = 0;
     int enemyCount = 3;     // for a baseline-cost faction; cheaper factions field more (see fieldedCount)
     bool budget = true;     // scale the enemy count by faction cost
