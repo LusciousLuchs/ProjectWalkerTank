@@ -6,6 +6,12 @@
 
 using namespace g3;
 static const float PI = 3.14159265f;
+// materials: painted plate, bare polished steel, dark worn metal
+#define PAINT() setMaterial(0.15f, 0.5f)
+#define METAL() setMaterial(0.9f, 0.3f)
+#define DARKM() setMaterial(0.55f, 0.55f)
+// a box with its edges cut, the bevel scaled to its smallest side
+static void bbox(float w, float h, float l, Col c) { bevelBox(w, h, l, std::min(0.25f, std::min({w, h, l}) * 0.16f), c); }
 
 // ---------------------------------------------------------------- leg layout
 struct LegSlot { float side, zf; };   // side -1/0/+1, zf -1 (rear) .. +1 (front)
@@ -80,7 +86,7 @@ void updateGait(MechVis& v, const MechDesign& d, const MechPose& p, float dt) {
 // ---------------------------------------------------------------- weapons
 static const Col DARK = {0.10f, 0.10f, 0.12f};
 static void barrelRing(float r, float len, Col c, int n = 8) {
-    push(); rotX(PI / 2); frustum(r, r, len, n, c); pop();
+    push(); METAL(); rotX(PI / 2); frustum(r, r, len, n < 8 ? 10 : n, c); pop();
 }
 void drawWeaponModel(const WeaponDef& w, Col pri, Col sec, Col dark, float glow) {
     float s = w.size == 0 ? 0.7f : w.size == 1 ? 1.0f : 1.5f;
@@ -88,7 +94,7 @@ void drawWeaponModel(const WeaponDef& w, Col pri, Col sec, Col dark, float glow)
     switch (w.kind) {
         case FireKind::Bullet: {
             bool shot = w.count > 2 && w.spread > 3;
-            box(0.7f * s, 0.7f * s, 1.3f * s, sec);
+            bbox(0.7f * s, 0.7f * s, 1.3f * s, sec);
             if (std::string(w.id).rfind("rotary", 0) == 0) {   // a rotary cannon: a ring of barrels
                 push(); translate(0, 0, 1.0f * s); barrelRing(0.3f * s, 0.4f * s, dark, 10); pop();
                 for (int k = 0; k < 6; k++) { float a = k * PI / 3; push(); translate(std::cos(a) * 0.17f * s, std::sin(a) * 0.17f * s, 2.0f * s); barrelRing(0.06f * s, 2.4f * s, dark, 5); pop(); }
@@ -96,50 +102,50 @@ void drawWeaponModel(const WeaponDef& w, Col pri, Col sec, Col dark, float glow)
             } else if (w.size == 0) {   // twin MG barrels
                 for (int k = -1; k <= 1; k += 2) { push(); translate(0.18f * k * s, 0, 1.2f * s); barrelRing(0.08f * s, 1.6f * s, dark, 6); pop(); }
             } else if (shot) {   // wide scattergun muzzle
-                push(); translate(0, 0, 1.3f * s); box(0.9f * s, 0.55f * s, 1.5f * s, dark); translate(0, 0, 0.9f * s); box(1.1f * s, 0.7f * s, 0.3f * s, pri); pop();
+                push(); translate(0, 0, 1.3f * s); bbox(0.9f * s, 0.55f * s, 1.5f * s, dark); translate(0, 0, 0.9f * s); bbox(1.1f * s, 0.7f * s, 0.3f * s, pri); pop();
             } else {
-                push(); translate(0, 0, 1.7f * s); barrelRing(0.17f * s, 2.8f * s, dark, 8); translate(0, 0, 1.45f * s); box(0.5f * s, 0.5f * s, 0.35f * s, sec); pop();
+                push(); translate(0, 0, 1.7f * s); barrelRing(0.17f * s, 2.8f * s, dark, 8); translate(0, 0, 1.45f * s); bbox(0.5f * s, 0.5f * s, 0.35f * s, sec); pop();
             }
             break; }
         case FireKind::Beam: {
-            box(0.8f * s, 0.8f * s, 1.5f * s, sec);
+            bbox(0.8f * s, 0.8f * s, 1.5f * s, sec);
             push(); translate(0, 0, 1.2f * s); rotX(PI / 2); frustum(0.28f * s, 0.14f * s, 1.4f * s, 6, dark); pop();
             setEmissive(true); push(); translate(0, 0, 1.95f * s); ellipsoid(0.15f * s, 0.15f * s, 0.12f * s, 3, 6, mixc(glowC, {1, 1, 1}, 0.3f + glow * 0.4f)); pop(); setEmissive(false);
-            if (w.size == 2) for (int k = -1; k <= 1; k += 2) { push(); translate(0.55f * k, 0, 0.7f); box(0.25f, 0.4f, 1.8f, pri); pop(); }
+            if (w.size == 2) for (int k = -1; k <= 1; k += 2) { push(); translate(0.55f * k, 0, 0.7f); bbox(0.25f, 0.4f, 1.8f, pri); pop(); }
             break; }
         case FireKind::Rail: {
-            box(1.0f * s, 0.9f * s, 2.0f * s, sec);
-            for (int k = -1; k <= 1; k += 2) { push(); translate(0.32f * s * k, 0, 2.0f * s); box(0.22f * s, 0.28f * s, 3.6f * s, dark); pop(); }
+            bbox(1.0f * s, 0.9f * s, 2.0f * s, sec);
+            for (int k = -1; k <= 1; k += 2) { push(); translate(0.32f * s * k, 0, 2.0f * s); bbox(0.22f * s, 0.28f * s, 3.6f * s, dark); pop(); }
             setEmissive(true);
-            for (int i = 0; i < 4; i++) { push(); translate(0, 0, (1.0f + i * 0.8f) * s); box(0.9f * s, 0.12f * s, 0.14f * s, mixc(glowC, {1, 1, 1}, 0.2f + glow * 0.5f)); pop(); }
+            for (int i = 0; i < 4; i++) { push(); translate(0, 0, (1.0f + i * 0.8f) * s); bbox(0.9f * s, 0.12f * s, 0.14f * s, mixc(glowC, {1, 1, 1}, 0.2f + glow * 0.5f)); pop(); }
             setEmissive(false);
             break; }
         case FireKind::Rocket: case FireKind::Missile: {
             float ang = w.kind == FireKind::Missile ? -0.25f : -0.08f;
             push(); rotX(ang);
             float bw = (w.size == 0 ? 1.1f : w.size == 1 ? 1.5f : 2.4f), bh = (w.size == 0 ? 0.8f : w.size == 1 ? 1.1f : 1.5f);
-            box(bw, bh, 1.8f * s, sec);
+            bbox(bw, bh, 1.8f * s, sec);
             int cols = w.size == 0 ? 3 : w.size == 1 ? 4 : 6, rows = w.size == 2 ? 3 : 2;
             for (int i = 0; i < cols; i++) for (int j = 0; j < rows; j++) {
                 push(); translate((i - (cols - 1) / 2.0f) * bw / cols, (j - (rows - 1) / 2.0f) * bh / rows, 0.92f * s);
-                box(bw / cols * 0.8f, bh / rows * 0.8f, 0.08f, dark); pop();
+                bbox(bw / cols * 0.8f, bh / rows * 0.8f, 0.08f, dark); pop();
             }
-            push(); translate(0, bh * 0.5f + 0.06f, 0); box(bw * 0.9f, 0.1f, 1.6f * s, pri); pop();
+            push(); translate(0, bh * 0.5f + 0.06f, 0); bbox(bw * 0.9f, 0.1f, 1.6f * s, pri); pop();
             pop();
             break; }
         case FireKind::Grenade: {   // a stubby launcher with a drum magazine
-            box(0.8f * s, 0.7f * s, 1.2f * s, sec);
+            bbox(0.8f * s, 0.7f * s, 1.2f * s, sec);
             push(); translate(0, -0.45f * s, -0.1f * s); rotZ(PI / 2); barrelRing(0.4f * s, 0.6f * s, dark, 10); pop();
             push(); translate(0, 0.05f * s, 1.2f * s); barrelRing(0.22f * s, 1.4f * s, dark, 8); pop();
             break; }
         case FireKind::Melee: {     // a hydraulic ram: piston and a wedged striking head
-            box(0.9f * s, 0.9f * s, 1.2f * s, sec);
+            bbox(0.9f * s, 0.9f * s, 1.2f * s, sec);
             push(); translate(0, 0, 1.4f * s); barrelRing(0.2f * s, 1.8f * s, {0.6f, 0.6f, 0.62f}, 8); pop();
-            push(); translate(0, 0, 2.5f * s); box(1.3f * s, 1.1f * s, 0.6f * s, dark);
+            push(); translate(0, 0, 2.5f * s); bbox(1.3f * s, 1.1f * s, 0.6f * s, dark);
             translate(0, 0, 0.5f * s); prismY({-0.65f * s, -0.3f * s, 0.65f * s, -0.3f * s, 0, 0.45f * s}, 1.0f * s, pri); pop();
             break; }
         case FireKind::Plasma: {    // a bulbous containment chamber with glowing coils
-            box(0.9f * s, 0.9f * s, 1.3f * s, sec);
+            bbox(0.9f * s, 0.9f * s, 1.3f * s, sec);
             push(); translate(0, 0, 1.2f * s); ellipsoid(0.55f * s, 0.55f * s, 0.75f * s, 5, 10, dark); pop();
             setEmissive(true);
             for (int i = 0; i < 3; i++) { push(); translate(0, 0, (0.8f + i * 0.35f) * s); barrelRing(0.58f * s, 0.08f * s, mixc(glowC, {1, 1, 1}, 0.2f + glow * 0.5f), 10); pop(); }
@@ -148,21 +154,21 @@ void drawWeaponModel(const WeaponDef& w, Col pri, Col sec, Col dark, float glow)
             push(); translate(0, 0, 2.2f * s); barrelRing(0.3f * s, 0.6f * s, dark, 8); pop();
             break; }
         case FireKind::Flak: {      // a twin-gun anti-aircraft mount with a radar dish, barrels raised
-            box(1.1f * s, 0.6f * s, 1.2f * s, sec);
+            bbox(1.1f * s, 0.6f * s, 1.2f * s, sec);
             push(); translate(0, 0.5f * s, 0); rotX(-0.5f);
             for (int k = -1; k <= 1; k += 2) { push(); translate(0.3f * k * s, 0, 1.4f * s); barrelRing(0.09f * s, 2.8f * s, dark, 6); pop(); }
-            box(0.8f * s, 0.5f * s, 0.9f * s, pri);
+            bbox(0.8f * s, 0.5f * s, 0.9f * s, pri);
             pop();
             push(); translate(0, 0.75f * s, -0.5f * s); rotX(-0.3f); frustum(0.5f * s, 0.15f * s, 0.12f * s, 8, {0.75f, 0.75f, 0.75f}); pop();
             break; }
         case FireKind::Sam: {       // two canisters pointed skyward
             push(); rotX(-0.6f);
             for (int k = -1; k <= 1; k += 2) { push(); translate(0.3f * k * s, 0, 0.6f * s); barrelRing(0.24f * s, 2.0f * s, sec, 8); translate(0, 0, 1.0f * s); barrelRing(0.18f * s, 0.06f * s, dark, 8); pop(); }
-            push(); translate(0, -0.3f * s, 0.2f * s); box(1.1f * s, 0.25f * s, 1.4f * s, pri); pop();
+            push(); translate(0, -0.3f * s, 0.2f * s); bbox(1.1f * s, 0.25f * s, 1.4f * s, pri); pop();
             pop();
             break; }
         case FireKind::Artillery: {
-            push(); box(1.6f * s, 1.0f * s, 2.0f * s, sec);
+            push(); bbox(1.6f * s, 1.0f * s, 2.0f * s, sec);
             translate(0, 0.4f * s, 0); rotX(-0.62f);
             push(); translate(0, 0, 2.6f * s); barrelRing(0.42f * s, 5.2f * s, dark, 10); translate(0, 0, 2.5f * s); barrelRing(0.55f * s, 0.5f * s, sec, 10); pop();
             pop();
@@ -264,27 +270,54 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
         bool thin = d.legStyle == 2;
         float tw = thin ? t * 0.9f : d.legStyle == 1 ? t * 2.0f : t * 1.6f, th = thin ? t * 0.9f : d.legStyle == 1 ? t * 1.7f : t * 1.4f;
         Col legC = (i % 2) ? sec : mixc(sec, steel, 0.3f);
-        // hip joint, thigh, knee, shin
-        push(); translate(hip.x, hip.y, hip.z); ellipsoid(t * 1.5f, t * 1.5f, t * 1.5f, 3, 6, steel); pop();
-        if (thin) { rod(hip, knee, t * 0.55f, t * 0.5f, 5, legC); rod(knee, foot, t * 0.45f, t * 0.28f, 5, legC); }
-        else { limb(hip, knee, tw, th, legC); limb(knee, foot, tw * 0.8f, th * 0.8f, mixc(legC, pri, 0.25f)); }
-        push(); translate(knee.x, knee.y, knee.z); ellipsoid(t * 1.1f, t * 1.1f, t * 1.1f, 3, 6, dark); pop();
-        if (d.legStyle == 1) {   // hydraulic piston alongside the shin
-            V3 off = {0, 0, 0}; V3 a2 = hip + (knee - hip) * 0.3f + pole * (t * 1.3f), b2 = knee + (foot - knee) * 0.5f + pole * (t * 1.3f);
-            (void)off; rod(a2, b2, t * 0.28f, t * 0.28f, 6, steel);
+        V3 side = pole;   // local x of the leg's frames: toward the knee's point
+        V3 sideX = {outv.x, 0, outv.z};
+        // hip: a ball joint in a housing
+        push(); METAL(); translate(hip.x, hip.y, hip.z); ellipsoid(t * 1.5f, t * 1.5f, t * 1.5f, 5, 10, steel); pop();
+        push(); along(hip - sideX * (t * 1.2f), hip + sideX * (t * 1.2f), fwdv); bevelBox(t * 2.4f, t * 2.4f, t * 1.6f, t * 0.4f, mixc(sec, dark, 0.3f)); pop();
+        if (thin) {   // insect legs: smooth tubes with collars at the joints
+            push(); METAL(); rod(hip, knee, t * 0.55f, t * 0.45f, 10, legC); rod(knee, foot, t * 0.42f, t * 0.22f, 10, legC);
+            V3 kd = norm3(knee - hip);
+            rod(knee - kd * (t * 0.6f), knee + kd * (t * 0.2f), t * 0.75f, t * 0.75f, 10, dark); pop();
+        } else {
+            V3 th0 = hip + (knee - hip) * 0.08f, th1 = knee - (knee - hip) * 0.06f;
+            // thigh: an armoured casing with a plate on its outer face
+            push(); along(th0, th1, side); bevelBox(th * 1.15f, tw * 1.1f, l1 * 0.86f, std::min(tw, th) * 0.25f, legC);
+            float outS = (toWorldDir({0, 1, 0}).x * sideX.x + toWorldDir({0, 1, 0}).z * sideX.z) >= 0 ? 1.0f : -1.0f;
+            translate(0, outS * tw * 0.6f, -l1 * 0.05f); bevelBox(th * 0.85f, tw * 0.18f, l1 * 0.62f, tw * 0.06f, mixc(pri, legC, 0.3f)); pop();
+            // shin: an armoured upper half and a bare steel strut down to the ankle
+            V3 sk = knee + (foot - knee) * 0.04f, sm = knee + (foot - knee) * 0.62f, sf = foot + (knee - foot) * 0.08f;
+            Col shinC = mixc(legC, pri, 0.25f);
+            push(); along(sk, sm, side); bevelBox(th * 1.0f, tw * 0.95f, len3(sm - sk), std::min(tw, th) * 0.22f, shinC); pop();
+            push(); METAL(); rod(sm, sf, t * 0.42f, t * 0.36f, 10, steel); pop();
+            // a hydraulic ram behind the knee: a cylinder and its polished rod
+            V3 pa = hip + (knee - hip) * 0.35f - pole * (th * 0.75f), pb = knee + (foot - knee) * 0.45f - pole * (th * 0.7f);
+            V3 pm = pa + (pb - pa) * 0.55f;
+            push(); DARKM(); rod(pa, pm, t * 0.34f, t * 0.34f, 10, dark); pop();
+            push(); METAL(); rod(pm - (pb - pa) * 0.05f, pb, t * 0.2f, t * 0.2f, 10, {0.78f, 0.78f, 0.80f}); pop();
+            if (d.legStyle == 1) {   // heavy legs: a second ram on the outside
+                V3 qa = hip + (knee - hip) * 0.3f + sideX * (tw * 0.75f), qb = knee + (foot - knee) * 0.4f + sideX * (tw * 0.7f);
+                push(); METAL(); rod(qa, qb, t * 0.22f, t * 0.22f, 10, steel); pop();
+            }
         }
-        // foot: pad plus toes, aligned with the legs' heading
+        // knee: a joint drum and an armoured cap
+        push(); METAL(); translate(knee.x, knee.y, knee.z); ellipsoid(t * 1.05f, t * 1.05f, t * 1.05f, 5, 10, dark); pop();
+        if (!thin) { push(); along(knee - norm3(knee - hip) * (t * 0.9f), knee + norm3(foot - knee) * (t * 0.9f), side); translate(t * 0.85f, 0, 0); bevelBox(t * 0.5f, tw * 1.0f, t * 1.8f, t * 0.2f, pri); pop(); }
+        // ankle and foot: a pad with splayed toes and a heel spur, aligned with the legs' heading
+        push(); METAL(); translate(foot.x, foot.y + t * 0.5f, foot.z); ellipsoid(t * 0.75f, t * 0.75f, t * 0.75f, 4, 8, dark); pop();
         push(); translate(foot.x, std::max(0.0f, foot.y - t * 0.2f), foot.z); rotY(p.legYaw);
-        box(t * 2.6f, t * 0.9f, t * 3.6f, dark);
-        if (d.details & D_TOES) { for (int k = -1; k <= 1; k++) { push(); translate(k * t * 0.9f, 0, t * 2.2f); box(t * 0.7f, t * 0.6f, t * 1.2f, steel); pop(); } }
+        DARKM(); bevelBox(t * 2.6f, t * 0.9f, t * 3.2f, t * 0.3f, dark);
+        push(); translate(0, t * 0.5f, 0); bevelBox(t * 1.8f, t * 0.35f, t * 2.2f, t * 0.12f, mixc(dark, legC, 0.4f)); pop();
+        for (int k = -1; k <= 1; k++) { push(); translate(k * t * 0.95f, -t * 0.1f, t * 1.9f); rotY(k * 0.3f); translate(0, 0, t * 0.5f); bevelBox(t * 0.7f, t * 0.6f, t * 1.4f, t * 0.2f, (d.details & D_TOES) ? steel : dark); pop(); }
+        push(); translate(0, -t * 0.1f, -t * 1.9f); bevelBox(t * 0.8f, t * 0.55f, t * 1.0f, t * 0.2f, dark); pop();
         pop();
     }
 
     // ---------- pelvis (turns with the legs)
     push(); translate(p.x, hullY - hh * 0.38f - bob, p.z); rotY(p.legYaw);
-    box(hw * 0.86f, hh * 0.30f, hl * 0.80f, mixc(sec, steel, 0.35f));
+    bbox(hw * 0.86f, hh * 0.30f, hl * 0.80f, mixc(sec, steel, 0.35f));
     if (d.details & D_SKIRTS) {
-        for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.5f, -hh * 0.1f, 0); box(0.2f, hh * 0.5f, hl * 0.78f, sec); pop(); }
+        for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.5f, -hh * 0.1f, 0); bbox(0.2f, hh * 0.5f, hl * 0.78f, sec); pop(); }
     }
     pop();
 
@@ -301,12 +334,20 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
             topY = hh * 0.5f + hh * 0.2f; break; }
         case 1: {   // rounded
             ellipsoid(hw * 0.5f, hh * 0.52f, hl * 0.52f, 5, 10, pri);
-            push(); translate(0, -hh * 0.2f, 0); box(hw * 0.7f, hh * 0.3f, hl * 0.8f, mixc(pri, sec, 0.5f)); pop();
+            push(); translate(0, -hh * 0.2f, 0); bbox(hw * 0.7f, hh * 0.3f, hl * 0.8f, mixc(pri, sec, 0.5f)); pop();
             topY = hh * 0.52f; break; }
         case 2: {   // slab: a block with armoured cheeks
-            box(hw, hh, hl, pri);
-            for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.52f, 0, hl * 0.1f); box(0.3f, hh * 0.9f, hl * 0.7f, sec); pop(); }
-            push(); translate(0, 0, hl * 0.52f); box(hw * 0.9f, hh * 0.8f, 0.4f, mixc(pri, sec, 0.5f)); pop();
+            prismX({-hl * 0.5f, -hh * 0.38f,  -hl * 0.38f, -hh * 0.5f,  hl * 0.40f, -hh * 0.5f,  hl * 0.5f, -hh * 0.30f,  hl * 0.5f, hh * 0.12f,
+                    hl * 0.28f, hh * 0.5f,  -hl * 0.42f, hh * 0.5f,  -hl * 0.5f, hh * 0.38f}, hw, pri);
+            // panel seams round the hull and a roof hatch
+            DARKM();
+            for (int k = -1; k <= 1; k += 2) { push(); translate(k * (hw * 0.5f + 0.01f), 0, -hl * 0.12f); box(0.03f, hh * 0.86f, 0.06f, dark); pop();
+                push(); translate(k * (hw * 0.5f + 0.01f), -hh * 0.08f, 0); box(0.03f, 0.06f, hl * 0.9f, dark); pop(); }
+            push(); translate(0, hh * 0.5f + 0.06f, -hl * 0.22f); frustum(hw * 0.17f, hw * 0.15f, 0.14f, 14, mixc(pri, dark, 0.4f));
+            translate(0, 0.08f, 0); frustum(hw * 0.12f, hw * 0.1f, 0.06f, 14, dark); pop();
+            PAINT();
+            for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.52f, 0, hl * 0.1f); bbox(0.3f, hh * 0.9f, hl * 0.7f, sec); pop(); }
+            push(); translate(0, 0, hl * 0.52f); bbox(hw * 0.9f, hh * 0.8f, 0.4f, mixc(pri, sec, 0.5f)); pop();
             break; }
         default: {  // wedge: pointed prow in plan
             std::vector<float> poly = { -hw * 0.5f, -hl * 0.5f,   hw * 0.5f, -hl * 0.5f,   hw * 0.5f, hl * 0.1f,   0, hl * 0.55f,   -hw * 0.5f, hl * 0.1f };
@@ -316,8 +357,8 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
     }
     // armour plating
     for (int k = 0; k < d.plating; k++) {
-        push(); translate(0, topY * 0.55f + k * 0.12f, -hl * 0.15f); box(hw * (0.7f - 0.12f * k), 0.18f, hl * (0.55f - 0.08f * k), mixc(sec, steel, 0.2f)); pop();
-        for (int s2 = -1; s2 <= 1; s2 += 2) { push(); translate(s2 * (hw * 0.5f + 0.06f * (k + 1)), -hh * 0.1f + k * hh * 0.18f, hl * 0.1f); box(0.16f, hh * 0.3f, hl * (0.45f - 0.07f * k), sec); pop(); }
+        push(); translate(0, topY * 0.55f + k * 0.12f, -hl * 0.15f); bbox(hw * (0.7f - 0.12f * k), 0.18f, hl * (0.55f - 0.08f * k), mixc(sec, steel, 0.2f)); pop();
+        for (int s2 = -1; s2 <= 1; s2 += 2) { push(); translate(s2 * (hw * 0.5f + 0.06f * (k + 1)), -hh * 0.1f + k * hh * 0.18f, hl * 0.1f); bbox(0.16f, hh * 0.3f, hl * (0.45f - 0.07f * k), sec); pop(); }
     }
     // paint patterns
     float hx = hw * 0.5f + 0.02f;
@@ -373,13 +414,13 @@ void drawMech(const MechDesign& d, const MechVis& v, const MechPose& p) {
         default: for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.2f, hh * 0.22f, hl * 0.5f); setEmissive(true); box(hw * 0.14f, hh * 0.10f, 0.15f, K(colOf(d.accent))); setEmissive(false); pop(); } break;
     }
     // optional extras
-    if (d.details & D_SHOULDER) for (int k = -1; k <= 1; k += 2) { push(); translate(k * (hw * 0.5f + 0.35f), hh * 0.35f, 0); rotZ(-k * 0.35f); box(0.5f, hh * 0.28f, hl * 0.45f, sec); pop(); }
+    if (d.details & D_SHOULDER) for (int k = -1; k <= 1; k += 2) { push(); translate(k * (hw * 0.5f + 0.35f), hh * 0.35f, 0); rotZ(-k * 0.35f); bbox(0.5f, hh * 0.28f, hl * 0.45f, sec); pop(); }
     if (d.details & D_ANTENNA) for (int k = -1; k <= 1; k += 2) { V3 a = toWorld({k * hw * 0.38f, topY, -hl * 0.4f}), b = toWorld({k * hw * 0.38f + k * 0.2f, topY + hh * 1.0f, -hl * 0.45f}); rod(a, b, 0.05f, 0.02f, 4, dark); }
     if (d.details & D_EXHAUST) for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.28f, topY + 0.3f, -hl * 0.46f); frustum(hh * 0.12f, hh * 0.10f, hh * 0.6f, 8, dark); translate(0, hh * 0.3f, 0); setEmissive(true); frustum(hh * 0.08f, hh * 0.08f, 0.05f, 8, {0.8f * wreck, 0.3f * wreck, 0.1f * wreck}); setEmissive(false); pop(); }
-    if (d.details & D_MAST) { V3 a = toWorld({0, topY, -hl * 0.25f}), b = toWorld({0, topY + hh * 1.3f, -hl * 0.25f}); rod(a, b, 0.07f, 0.05f, 5, steel); push(); translate(0, topY + hh * 1.3f, -hl * 0.25f); box(hw * 0.28f, 0.2f, 0.35f, dark); translate(0, 0.14f, 0); box(hw * 0.1f, 0.12f, 0.12f, acc); pop(); }
-    if (d.details & D_VENTS) for (int k = -1; k <= 1; k += 2) for (int j = 0; j < 4; j++) { push(); translate(k * (hw * 0.5f + 0.02f), hh * 0.15f - j * hh * 0.11f, -hl * 0.3f); box(0.06f, hh * 0.05f, hl * 0.22f, dark); pop(); }
+    if (d.details & D_MAST) { V3 a = toWorld({0, topY, -hl * 0.25f}), b = toWorld({0, topY + hh * 1.3f, -hl * 0.25f}); rod(a, b, 0.07f, 0.05f, 5, steel); push(); translate(0, topY + hh * 1.3f, -hl * 0.25f); bbox(hw * 0.28f, 0.2f, 0.35f, dark); translate(0, 0.14f, 0); bbox(hw * 0.1f, 0.12f, 0.12f, acc); pop(); }
+    if (d.details & D_VENTS) for (int k = -1; k <= 1; k += 2) for (int j = 0; j < 4; j++) { push(); translate(k * (hw * 0.5f + 0.02f), hh * 0.15f - j * hh * 0.11f, -hl * 0.3f); bbox(0.06f, hh * 0.05f, hl * 0.22f, dark); pop(); }
     if (d.details & D_SPIKES) for (int k = -1; k <= 1; k += 2) for (int j = 0; j < 3; j++) { push(); translate(k * (hw * 0.5f + 0.5f), hh * 0.5f, (j - 1) * hl * 0.2f); rotZ(-k * PI / 2.0f); frustum(0.18f, 0.0f, 0.7f, 5, steel); pop(); }
-    if (d.details & D_FLOODLIGHT) for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.42f, topY * 0.8f, hl * 0.4f); box(0.3f, 0.2f, 0.25f, dark); setEmissive(true); translate(0, 0, 0.13f); box(0.22f, 0.14f, 0.03f, {1.0f * wreck, 0.95f * wreck, 0.7f * wreck}); setEmissive(false); pop(); }
+    if (d.details & D_FLOODLIGHT) for (int k = -1; k <= 1; k += 2) { push(); translate(k * hw * 0.42f, topY * 0.8f, hl * 0.4f); bbox(0.3f, 0.2f, 0.25f, dark); setEmissive(true); translate(0, 0, 0.13f); bbox(0.22f, 0.14f, 0.03f, {1.0f * wreck, 0.95f * wreck, 0.7f * wreck}); setEmissive(false); pop(); }
     if (d.details & D_CAGE) for (int k = -2; k <= 2; k++) { V3 a = toWorld({k * hw * 0.18f, topY * 0.7f, cz - hl * 0.2f}), b = toWorld({k * hw * 0.18f, topY * 0.7f, cz + hl * 0.2f}); rod(a, b, 0.04f, 0.04f, 4, steel); }
 
     // weapons on their hardpoints

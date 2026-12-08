@@ -38,6 +38,11 @@ V3 toWorldDir(V3 p) {
             cur.r[2][0] * p.x + cur.r[2][1] * p.y + cur.r[2][2] * p.z};
 }
 V3 toWorld(V3 p) { V3 d = toWorldDir(p); return {d.x + cur.t[0], d.y + cur.t[1], d.z + cur.t[2]}; }
+void frameAt(V3 o, V3 ex, V3 ey, V3 ez) {
+    V3 ax[3] = {ex, ey, ez};
+    for (int i = 0; i < 3; i++) { cur.r[0][i] = ax[i].x; cur.r[1][i] = ax[i].y; cur.r[2][i] = ax[i].z; }
+    cur.t[0] = o.x; cur.t[1] = o.y; cur.t[2] = o.z;
+}
 static V3 cross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 static float dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
@@ -189,6 +194,13 @@ static void basis(V3 a, V3 b, V3& ex, V3& ey, V3& ez) {
     ez = norm3(b - a);
     V3 up = std::fabs(ez.y) > 0.95f ? V3{1, 0, 0} : V3{0, 1, 0};
     ex = norm3(cross(up, ez)); ey = cross(ez, ex);
+}
+void along(V3 a, V3 b, V3 side) {
+    V3 ez = norm3(b - a);
+    V3 ex = side - ez * dot(side, ez);
+    if (len3(ex) < 1e-3f) { V3 ey; basis(a, b, ex, ey, ez); }
+    ex = norm3(ex);
+    frameAt((a + b) * 0.5f, ex, cross(ez, ex), ez);
 }
 void limb(V3 a, V3 b, float w, float h, Col c) {
     V3 ex, ey, ez; basis(a, b, ex, ey, ez);

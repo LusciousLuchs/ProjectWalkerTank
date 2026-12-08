@@ -437,7 +437,7 @@ static rnd::Look hangarLook() {
     L.sky = false; L.backdrop = {0.035f, 0.045f, 0.06f};
     L.sunDir = norm3({-0.35f, 0.85f, 0.45f});
     L.sun = {2.6f, 2.55f, 2.45f};
-    L.ambSky = {0.32f, 0.38f, 0.48f}; L.ambGround = {0.12f, 0.12f, 0.13f}; L.skyTop = {0.30f, 0.36f, 0.45f};
+    L.ambSky = {0.46f, 0.52f, 0.62f}; L.ambGround = {0.16f, 0.16f, 0.17f}; L.skyTop = {0.30f, 0.36f, 0.45f};
     L.fog = {0.035f, 0.045f, 0.06f}; L.fogDensity = 0.012f; L.fogHeight = 0.0001f;
     L.terrainB = {0.20f, 0.21f, 0.22f}; L.grass = 0;
     L.bloom = 0.45f; L.vignette = 0.5f;
@@ -470,8 +470,9 @@ static void drawHangarBay(float z0, const Chassis& c, bool shadowPass) {
             g3::push(); g3::translate(s * span * 0.62f, roof * 0.5f, z); g3::bevelBox(1.6f, roof, 1.6f, 0.2f, {0.22f, 0.24f, 0.27f}); g3::pop();
             g3::push(); g3::translate(s * span * 0.62f, 1.2f, z); g3::bevelBox(2.4f, 2.4f, 2.4f, 0.3f, {0.75f, 0.58f, 0.12f}); g3::pop();
         }
+        if (shadowPass) continue;   // (the roof would shade the whole bay from the key light)
         g3::push(); g3::translate(0, roof, z); g3::bevelBox(span * 1.3f, 1.2f, 1.0f, 0.15f, {0.2f, 0.22f, 0.25f}); g3::pop();
-        if (!shadowPass) {   // a strip light under each beam
+        {   // a strip light under each beam
             g3::push(); g3::translate(0, roof - 0.8f, z); g3::setEmissive(true, 1.8f); g3::box(span * 0.5f, 0.15f, 0.4f, {0.85f, 0.92f, 1.0f}); g3::setEmissive(false); g3::pop();
         }
     }
@@ -525,6 +526,17 @@ void Game::draw3D() {
     float sh = shake * 1.2f;
     cam.target = {look.x + frand(-sh, sh), look.y + frand(-sh, sh), look.z + frand(-sh, sh)};
     cam.position = {look.x - dir.x * dist, std::max(2.0f, look.y - dir.y * dist), look.z - dir.z * dist};
+    // keep the camera out of the rocks: pull it in toward the walker until it's clear
+    for (int it = 0; it < 24; it++) {
+        bool inside = false;
+        for (auto& o : battle.obstacles) {
+            float dx = cam.position.x - o.x, dz = cam.position.z - o.z, rr = o.r * 1.45f + 1.0f;
+            if (dx * dx + dz * dz < rr * rr && cam.position.y < o.h * 1.1f + 1.5f) { inside = true; break; }
+        }
+        if (!inside) break;
+        cam.position.x += (look.x - cam.position.x) * 0.12f; cam.position.z += (look.z - cam.position.z) * 0.12f;
+        cam.position.y += (look.y + 2 - cam.position.y) * 0.12f;
+    }
     cam.up = {0, 1, 0}; cam.fovy = 55; cam.projection = CAMERA_PERSPECTIVE;
     rnd::Look L = battleLook(battle);
     bool desert = L.grass < 0.5f;
@@ -584,20 +596,32 @@ void Game::draw3D() {
     g3::flat(std::round(cam.position.x / 60) * 60, std::round(cam.position.z / 60) * 60, 1500, 60, 0, ga);
     g3::reset();
     drawMountains((float)battle.cfg.seed, desert ? Col{0.70f, 0.58f, 0.44f} : Col{0.50f, 0.52f, 0.50f});
-    // marks on the ground: scorch marks and footprints, fading
-    rlDisableDepthMask();
-    for (auto& d : decals) {
-        float k = std::min(1.0f, d.life / (d.maxLife * 0.3f));
-        g3::reset(); g3::translate(d.x, 0.04f + (d.kind == 0 ? 0.01f : 0), d.z); g3::rotY(d.yaw); g3::setMaterial(0, 1);
-        if (d.kind == 0) {
-            g3::setAlpha(0.7f * k); g3::frustum(d.r, d.r, 0.01f, 12, {0.05f, 0.045f, 0.04f});
-            g3::setAlpha(0.45f * k); g3::frustum(d.r * 1.5f, d.r * 1.5f, 0.005f, 12, {0.12f, 0.1f, 0.08f});
-        } else {
-            g3::setAlpha(0.35f * k); g3::frustum(d.r, d.r * 0.95f, 0.01f, 10, mulc(ga, 0.55f));
+    // marks on the ground: scorch marks and footprints, soft-edged and fading
+    {
+        rnd::unlit();
+        rlDisableDepthMask();
+        rlSetTexture(rnd::softSprite().id);
+        rlBegin(RL_QUADS);
+        for (auto& d : decals) {
+            float k = std::min(1.0f, d.life / (d.maxLife * 0.3f));
+            float cy = std::cos(d.yaw), sy2 = std::sin(d.yaw);
+            auto mark = [&](float r, float lng, Col c, float a, float y) {
+                V3 ax = {cy * r, 0, -sy2 * r}, az = {sy2 * lng, 0, cy * lng};
+                V3 cen = {d.x, y, d.z};
+                Color cc = rgba(rnd::fogged(cen, c), a);
+                V3 q[4] = {cen - ax - az, cen + ax - az, cen + ax + az, cen - ax + az};
+                float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+                rlColor4ub(cc.r, cc.g, cc.b, cc.a);
+                for (int j = 0; j < 4; j++) { rlTexCoord2f(uv[j][0], uv[j][1]); rlVertex3f(q[j].x, q[j].y, q[j].z); }
+            };
+            if (d.kind == 0) { mark(d.r * 1.8f, d.r * 1.8f, {0.10f, 0.085f, 0.07f}, 0.55f * k, 0.05f); mark(d.r * 1.1f, d.r * 1.1f, {0.03f, 0.03f, 0.03f}, 0.75f * k, 0.06f); }
+            else mark(d.r * 1.1f, d.r * 1.5f, mulc(ga, 0.45f), 0.5f * k, 0.04f);
         }
+        rlEnd();
+        rlSetTexture(0);
+        rlEnableDepthMask();
+        rnd::lit();
     }
-    g3::setAlpha(1); g3::reset();
-    rlEnableDepthMask();
     drawSolids(false);
     drawShots(*this);
     // fires on the ground: a glowing patch

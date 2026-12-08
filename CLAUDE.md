@@ -66,8 +66,13 @@ keeps the orbital test running. Measure with `walker_balance` (full kit) and `wa
   (the unmodified variable font: its licence reserves the name) for titles via `fontText`/`beginPanel`/`title`; scaled
   with `style.FontScaleMain`. Cyan glass theme in `uiSetup`, corner brackets on every panel (`decorateWindows`), HUD
   gauges `bar`, weapon rows and radar drawn by hand.
-- Rendering is raylib immediate mode through `g3::` (draw3d.cpp): convex solids, normals from geometry, one sun.
-  Backface culling is off. Batch size is raised to 12000 elements in CMakeLists.txt.
+- Rendering (render.cpp, `rnd::`): g3 (draw3d.cpp) emits world-space triangles with normals and a material code in
+  the texcoord (u metal, v rough; v>=2 glow; u -1 ground, -2 rock); render.cpp lights them per pixel (GGX sun, 3D
+  shadow map with PCF, sky/ground ambient, 8 point lights, height fog, ACES) into an offscreen picture, then SSAO,
+  bloom and FXAA to the screen. Frame: `begin, setLights, shadows(casters), beginMain, ... unlit()/lit() for sprites,
+  endMain, post`. Shaders are GLSL 330 with vec4/mat4 uniforms only (`@gfx2:` markers, for a later bgfx port); never
+  name a sampler `texture0` in a post shader (raylib forces it to unit 0). `WALKER_GFX=low|flat`. Backface culling off.
+  Batch size 12000, clip 0.3/4000 (CMakeLists.txt).
 - Installing and updating (ported from PolyGun, names changed): version in CMakeLists.txt (`project VERSION`,
   `WALKER_STAGE`) -> generated `version.hpp` (`version::text()`); `tools/version.sh` prints it for scripts. Pushing a
   raised version to main publishes a PUBLIC release in this repository (release.yml): `ProjectWalker-Setup.exe` (NSIS,

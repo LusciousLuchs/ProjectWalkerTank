@@ -12,6 +12,11 @@ Newest first. The top section becomes the release notes on GitHub.
 - **New battles:** hold the ground, three-way fights, and fog of war (you only see enemies within sensor range).
 - **New enemies alongside the walkers:** older main battle tanks, infantry squads with ATGM teams (step on them), stealth helicopters firing ATGMs from a distance and stealth fighters making fast attack runs. Stealth aircraft only show up close in or right after they fire. Later operations bring more of them.
 - **Anti-air improves with each tier:** SAM launcher (tier 1), 35 mm flak cannon (tier 2; dual-purpose, it also fires armour-piercing shells at walkers and tanks), advanced SAM (tier 3), long-range SAM battery (tier 4). Better seekers see stealth aircraft from further away and fall for flares less often.
+- **A new look:** proper sunlight and shadows, a sky with clouds and a sun, haze over the distance, mountains on the horizon, sculpted rocks, soft smoke, explosions and fires that light up their surroundings, scorch marks and footprints left on the ground, and glow on bright things. The workshop is now an indoor hangar bay.
+- **Better-looking walkers:** armoured legs with knee caps, hydraulic rams and steel struts, toed feet, bevelled armour, metal that shines, and a faceted hull.
+- **Smarter enemies:** walkers that take cover, flank, focus fire and pull back when hurt.
+- **Distinct infantry for each faction**, each with its own gear and heavy weapon.
+- **A new interface:** a cleaner, sharper futuristic style with easier-to-read text.
 - **Balance reset:** no faction has stat strengths or weaknesses while a new balance is worked out. No faction calls in orbital or air strikes for now.
 
 ## 0.1.0-alpha: the first prototype

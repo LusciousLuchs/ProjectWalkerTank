@@ -122,7 +122,7 @@ void main(){
   if(float(i)>=lightN.x) break;
   vec3 d=lightPos[i].xyz-P; float l=length(d); float r=lightPos[i].w;
   if(l>=r) continue;
-  vec3 Ld=d/l; float w=1.0-(l/r)*(l/r); float att=w*w/(1.0+0.25*l*l);
+  vec3 Ld=d/l; float q=l/r; float w=1.0-q*q; float att=w*w/(1.0+16.0*q*q);
   float nl=max(dot(N,Ld),0.0); vec3 Hl=normalize(Ld+V);
   float Dl=a2/(PI*pow(max(dot(N,Hl),0.0)*max(dot(N,Hl),0.0)*(a2-1.0)+1.0,2.0));
   col+=(kd*alb/PI+F0*Dl*0.25)*lightCol[i].rgb*nl*att;

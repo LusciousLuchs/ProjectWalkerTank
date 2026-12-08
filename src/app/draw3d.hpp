@@ -21,6 +21,8 @@ void translate(float x, float y, float z);
 void rotY(float rad); void rotX(float rad); void rotZ(float rad);   // applied in the current local frame
 V3   toWorld(V3 local);               // local point to world
 V3   toWorldDir(V3 dir);
+void frameAt(V3 origin, V3 ex, V3 ey, V3 ez);   // replace the transform with this world frame
+void along(V3 a, V3 b, V3 side);  // a world frame at the middle of a-b: local z along it, local x toward `side`
 void setEmissive(bool on, float brightness = 1.0f);   // unlit (glow) drawing
 void setAlpha(float a);
 void setMaterial(float metal, float rough);           // painted steel 0.25/0.5 by default
