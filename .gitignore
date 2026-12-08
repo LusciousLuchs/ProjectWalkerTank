@@ -13,3 +13,4 @@ build-gd-win/
 godot/.godot/
 godot/bin/*.so
 godot/bin/*.dll
+out/

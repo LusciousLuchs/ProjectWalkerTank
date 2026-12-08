@@ -70,7 +70,13 @@ See README.md for the feature list, controls, build commands and source layout.
   (winding flipped for Godot). Build: `cmake -S . -B build-gd -DWALKER_GODOT=ON` (godot-cpp 10.0.0-stable by
   FetchContent, `FETCHCONTENT_SOURCE_DIR_GODOTCPP` for a local copy; API 4.7) then `cmake --build build-gd --target
   walker_gd` -> `godot/bin/libwalker.linux.x86_64.so`. Run: `godot --path godot`; screenshots: `godot --path godot
-  --resolution 1440x810 -- --shot out.png --frames 30 [--yaw Y --still 1 --faction F]` under xvfb (Vulkan on lavapipe).
+  --resolution 1440x810 -- --shot out.png --frames 30 [--scene menu|workshop|battle|campaign|hub|codex ...]` under xvfb
+  (Vulkan on lavapipe). Windows: `cmake -S . -B build-gd-win -DCMAKE_TOOLCHAIN_FILE=cmake-mingw-toolchain.cmake
+  -DWALKER_GODOT=ON -DCMAKE_BUILD_TYPE=Release` + `--target walker_gd` -> `godot/bin/libwalker.windows.x86_64.dll`
+  (needs only KERNEL32/msvcrt), then `godot --headless --path godot --export-release "Windows Desktop"
+  ../out/godot-win/ProjectWalker.exe` (export_presets.cfg; templates 4.7.2 in ~/.local/share/godot/export_templates;
+  the exe embeds the game, the DLL sits next to it). Same with "Linux" for a Linux build (tested: the exported game runs).
+  Never rebuild the .so while Godot runs (it hangs). Still to port: the Hull tab's shape editor, sounds.
 - **Sound design (the owner, Dec 2026: "the sound design is kind of just non-existent").** Direction: **mixed by
   faction** (each power sounds different, e.g. Sankofa rough and diesel, Empire clean and electric, Pact rugged
   hardware). Source: **free-for-commercial-use licensed libraries** (CC0 and similar), layered and processed per

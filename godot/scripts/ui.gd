@@ -49,10 +49,10 @@ static func shadow_text(ci: CanvasItem, at: Vector2, t: String, col: Color, size
 	ci.draw_string(f, at, t, align, width, size, col)
 
 # a labelled gauge: the label, a segmented bar and the value at its right
-static func gauge(ci: CanvasItem, at: Vector2, w: float, label: String, frac: float, value: String, col: Color) -> void:
+static func gauge(ci: CanvasItem, at: Vector2, w: float, label: String, frac: float, value: String, col: Color, vw := 78.0) -> void:
 	var f := text_font()
 	ci.draw_string(f, at + Vector2(0, 15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, DIM)
-	var b := Rect2(at + Vector2(92, 2), Vector2(w - 92, 16))
+	var b := Rect2(at + Vector2(92, 2), Vector2(w - 92 - vw, 16))   # the value sits in its own column on the right
 	ci.draw_rect(b, Color(0, 0, 0, 0.45))
 	var fill := clampf(frac, 0.0, 1.0) * b.size.x
 	var seg := 5.0
@@ -61,7 +61,7 @@ static func gauge(ci: CanvasItem, at: Vector2, w: float, label: String, frac: fl
 		ci.draw_rect(Rect2(b.position + Vector2(x, 2), Vector2(min(seg - 1.5, fill - x), b.size.y - 4)), col)
 		x += seg
 	ci.draw_rect(b, Color(col.r, col.g, col.b, 0.5), false, 1.0)
-	shadow_text(ci, Vector2(b.position.x, at.y + 15), value, TEXT, 15, null, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 6)
+	shadow_text(ci, Vector2(b.end.x + 6, at.y + 15), value, TEXT, 15, null, HORIZONTAL_ALIGNMENT_RIGHT, vw - 6)
 
 static func style_box(bg: Color, border: Color, bw := 1) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()

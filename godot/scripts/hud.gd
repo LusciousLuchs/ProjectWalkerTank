@@ -34,7 +34,12 @@ func _draw() -> void:
 	if abs(off) > 0.03:   # where the torso actually points, when it lags the camera
 		var x := ctr.x - off * Ht * 0.8
 		draw_colored_polygon(PackedVector2Array([Vector2(x, ctr.y + 40), Vector2(x - 6, ctr.y + 52), Vector2(x + 6, ctr.y + 52)]), Color(1, 0.47, 0.31, 0.8))
-	# markers over enemy walkers and support units
+	# markers over enemy walkers and support units; a name that would cover another one moves up a line
+	var taken: Array[Rect2] = []
+	for m in H.walkers:   # health bars first, so no name lands on one
+		if not cam.is_position_behind(m.pos):
+			var sp := cam.unproject_position(m.pos)
+			taken.append(Rect2(sp.x - 23, sp.y - 1, 46, 7))
 	for m in H.walkers:
 		if cam.is_position_behind(m.pos): continue
 		var sp := cam.unproject_position(m.pos)
@@ -42,7 +47,8 @@ func _draw() -> void:
 		draw_rect(Rect2(sp.x - bw / 2, sp.y, bw, 5), Color(0, 0, 0, 0.6))
 		var tc := Color(0.94, 0.63, 0.24, 0.9) if int(m.team) == 2 else Color(0.9, 0.27, 0.22, 0.9)
 		draw_rect(Rect2(sp.x - bw / 2, sp.y, bw * float(m.frac), 5), tc)
-		UI.shadow_text(self, Vector2(sp.x - 150, sp.y - 6), "%s  %dm" % [m.name, int(m.dist)], Color(1, 0.82, 0.78, 0.95), 15, null, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		var ly := _free_line(taken, sp.x, sp.y - 6, "%s  %dm" % [m.name, int(m.dist)], 15)
+		UI.shadow_text(self, Vector2(sp.x - 150, ly), "%s  %dm" % [m.name, int(m.dist)], Color(1, 0.82, 0.78, 0.95), 15, null, HORIZONTAL_ALIGNMENT_CENTER, 300)
 	for u in H.units:
 		if cam.is_position_behind(u.pos): continue
 		var sp := cam.unproject_position(u.pos)
@@ -50,11 +56,27 @@ func _draw() -> void:
 		var bw := 28.0 if u.air else 22.0
 		draw_rect(Rect2(sp.x - bw / 2, sp.y - 8, bw, 16), gc, false, 1.5)
 		draw_rect(Rect2(sp.x - bw / 2, sp.y + 11, bw * float(u.frac), 3), gc)
-		UI.shadow_text(self, Vector2(sp.x - 150, sp.y - 13), "%s  %dm" % [u.name, int(u.dist)], gc, 14, null, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		var ly := _free_line(taken, sp.x, sp.y - 13, "%s  %dm" % [u.name, int(u.dist)], 14)
+		UI.shadow_text(self, Vector2(sp.x - 150, ly), "%s  %dm" % [u.name, int(u.dist)], gc, 14, null, HORIZONTAL_ALIGNMENT_CENTER, 300)
 	_bars(Ht)
 	_weapons(W, Ht)
 	_radar(W)
 	_feed(W)
+
+# the baseline for a centred label at x that does not cover a label already placed (moving up a line at a time)
+func _free_line(taken: Array[Rect2], x: float, y: float, text: String, size: int) -> float:
+	var w := UI.text_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var r := Rect2(x - w / 2 - 4, y - size, w + 8, size + 3)
+	for i in 8:
+		var hit := false
+		for t in taken:
+			if t.intersects(r):
+				hit = true
+				r.position.y = t.position.y - r.size.y
+				break
+		if not hit: break
+	taken.append(r)
+	return r.position.y + size
 
 func _bars(Ht: float) -> void:
 	var rows := 5 + (1 if H.has_orbital else 0) + (1 if H.has_air else 0) + (1 if H.hold else 0)
