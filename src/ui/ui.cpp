@@ -22,6 +22,9 @@ static ImU32 cyan(float a) { return ImGui::GetColorU32(ImVec4(CYAN.x, CYAN.y, CY
 // Fonts (embedded, SIL Open Font License, licenses/): Exo 2 for text, Orbitron for titles. ImGui 1.92 draws each size
 // sharp, so text is scaled with style.FontScaleMain (main.cpp), never stretched from a small bitmap.
 #include "fonts.inc"
+#ifdef WALKER_BGFX
+extern "C" const char* rlBgfxRendererName(void);   // (src/gfx2: the graphics engine in use)
+#endif
 static ImFont *fBody = nullptr, *fBold = nullptr, *fTitle = nullptr;
 static const float BODY = 17;
 static ImFont* addFont(const unsigned char* data, int n) {
@@ -177,7 +180,11 @@ static void drawMenu() {
                      : u.state == update::State::Failed ? u.note.c_str() : "";
     ImGui::SetNextWindowPos(ImVec2(10, H - 10), ImGuiCond_Always, ImVec2(0, 1));
     ImGui::Begin("##version", nullptr, CLEAR | ImGuiWindowFlags_AlwaysAutoResize);
+#ifdef WALKER_BGFX
+    ImGui::TextDisabled("Project Walker %s  -  %s%s%s", version::text(), rlBgfxRendererName(), *note ? "  -  " : "", note);
+#else
     ImGui::TextDisabled("Project Walker %s%s%s", version::text(), *note ? "  -  " : "", note);
+#endif
     bool busy = u.state == update::State::Checking || u.state == update::State::Downloading || u.state == update::State::Installing || u.state == update::State::Installed;
     if (!busy && ImGui::SmallButton("Check for updates")) update::checkNow();
     ImGui::End();

@@ -57,6 +57,36 @@ if(WALKER_BUILD_APP)
     target_link_libraries(raylib PUBLIC m dl pthread)
   endif()
 
+  # ---- the graphics engine (bgfx: Vulkan first, then Direct3D 12 on Windows, then OpenGL) underneath raylib, as in
+  # PolyGun: raylib's drawing layer (rlgl) is replaced by src/gfx2/rlgl_bgfx.cpp and its window has no OpenGL context.
+  # Fetched at configure time, pinned (FETCHCONTENT_SOURCE_DIR_BGFXCMAKE=<dir> uses a local copy). OFF builds plain
+  # raylib OpenGL. Shaders: src/gfx2/shaders, compiled by tools/build_shaders.sh into the committed gen/ headers.
+  option(WALKER_BGFX "Draw with bgfx (Vulkan); OFF builds raylib's own OpenGL renderer" OFF)
+  if(WALKER_BGFX)
+    include(FetchContent)
+    set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BGFX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(BGFX_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+    set(BGFX_INSTALL OFF CACHE BOOL "" FORCE)
+    set(BGFX_WITH_WAYLAND OFF CACHE BOOL "" FORCE)   # (our window is X11)
+    FetchContent_Declare(bgfxcmake
+      GIT_REPOSITORY https://github.com/bkaradzic/bgfx.cmake.git
+      GIT_TAG v1.172.9657-622
+      GIT_SHALLOW TRUE
+      GIT_SUBMODULES_RECURSE TRUE)
+    FetchContent_MakeAvailable(bgfxcmake)
+    add_library(gfx2 STATIC src/gfx2/rlgl_bgfx.cpp)
+    target_include_directories(gfx2 PRIVATE src/gfx2 ${RL} ${RL}/external/glfw/include)
+    target_compile_definitions(gfx2 PRIVATE RL_DEFAULT_BATCH_BUFFER_ELEMENTS=12000 RL_CULL_DISTANCE_NEAR=0.3 RL_CULL_DISTANCE_FAR=4000.0)
+    set_target_properties(gfx2 PROPERTIES CXX_STANDARD 20)   # (bx needs C++20; the game stays on C++17)
+    target_link_libraries(gfx2 PRIVATE bgfx bx)
+    if(NOT WIN32)
+      target_compile_options(gfx2 PRIVATE "SHELL:-idirafter ${TP}/x11-fallback")
+    endif()
+    target_compile_definitions(raylib PUBLIC GUNSMITH_BGFX WALKER_BGFX)
+    target_link_libraries(raylib PUBLIC gfx2)
+  endif()
+
   add_library(imgui STATIC
     ${TP}/imgui/imgui.cpp ${TP}/imgui/imgui_draw.cpp ${TP}/imgui/imgui_tables.cpp
     ${TP}/imgui/imgui_widgets.cpp ${TP}/rlImGui/rlImGui.cpp)
