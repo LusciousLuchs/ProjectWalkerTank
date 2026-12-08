@@ -47,6 +47,10 @@ See README.md for the feature list, controls, build commands and source layout.
 - Faction traits in battle (factions.hpp `Trait`): Pact recon (all enemies on sensors for the first 30 s); Tianxia
   jamming (seen only within 160 m or 2.5 s after firing; missiles at them steer at half rate); Sankofa fires (walkers of
   other teams inside burn and heat; fires don't stack); Gran Colombia kinetic only; Tahaluf missiles; Empire shields.
+- **The Empire has the most advanced shields** (the owner, Dec 2026): at every tier from 2 its best shield outclasses
+  anyone else's: standard at tier 2 (others tier 3), the Bulwark array at tier 3, the Kagami mirror array at tier 4
+  (ours: Bulwark capacity, recharges sooner and faster, lasers and plasma glance off it, `MechStats::shieldMirror`;
+  numbers are placeholders). Both arrays are Empire-only in the campaign; the sandbox mixes freely.
 
 **Balance reset (Dec 2026, the owner: "we're gonna change up the balance, so remove all strengths and weaknesses for
 now").** Every faction has the neutral TechProfile (all x1, no field repairs, no exploding reactors, no orbital or air
