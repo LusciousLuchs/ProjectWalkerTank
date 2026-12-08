@@ -15,6 +15,13 @@ See README.md for the feature list, controls, build commands and source layout.
   them": favour design freedom in the workshop.
 - Walker frames: 2, 3, 4, 6 or 8 legs. The owner: "leg count isn't the only determining factor for weight and size":
   legs and size (light / medium / heavy / super-heavy) are separate choices in any combination (mech.cpp LEGS x SIZES).
+- **Sprocket-style designer (the owner, Dec 2026: "build the mech like in Sprocket", "using some of the stuff from
+  PolyGun, optimize this around player designing mechs"; planned, after the graphics overhaul, which the owner chose to
+  finish first).** The owner's choices: the hull is shaped freely (PolyGun-style face/corner editing) with a thickness
+  per plate, and **angles matter in combat** (where a shot lands and at what angle decides bounce or penetration; thin
+  spots are real weak points). Legs: **2 to 4 joints each**, placed on the hull by the player; the player **shapes**
+  them (segments, lengths, bend directions, limits, foot) and the game works out the walk, which the player **tunes**
+  (stride, step height, lift, gait order). Leg counts stay **2, 3, 4, 6 or 8**.
 - **The design workbook is the basis for everything in the campaign** (the owner, Dec 2026:
   `Project_Walker_Complete_Design.xlsx`; summarised in src/core/factions.hpp and the README). In short: Campaign
   (pick one of six factions, research, operations; Supreme Commander inspiration) and Sandbox (everything unlocked,

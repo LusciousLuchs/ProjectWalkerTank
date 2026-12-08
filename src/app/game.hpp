@@ -30,6 +30,8 @@ struct Game {
     std::vector<Particle> parts;
     struct Wreck { float x, z, r; float t; };
     std::vector<Wreck> wrecks;
+    struct Decal { float x, z, r, yaw, life, maxLife; int kind; };   // 0 scorch mark, 1 footprint
+    std::vector<Decal> decals;
     struct Beam { float x, z, r, t; };
     std::vector<Beam> beams;
     float camYaw = 0, camPitch = 0.35f; bool paused = false;
