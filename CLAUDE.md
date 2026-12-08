@@ -70,9 +70,22 @@ keeps the orbital test running. Measure with `walker_balance` (full kit) and `wa
   the texcoord (u metal, v rough; v>=2 glow; u -1 ground, -2 rock); render.cpp lights them per pixel (GGX sun, 3D
   shadow map with PCF, sky/ground ambient, 8 point lights, height fog, ACES) into an offscreen picture, then SSAO,
   bloom and FXAA to the screen. Frame: `begin, setLights, shadows(casters), beginMain, ... unlit()/lit() for sprites,
-  endMain, post`. Shaders are GLSL 330 with vec4/mat4 uniforms only (`@gfx2:` markers, for a later bgfx port); never
-  name a sampler `texture0` in a post shader (raylib forces it to unit 0). `WALKER_GFX=low|flat`. Backface culling off.
-  Batch size 12000, clip 0.3/4000 (CMakeLists.txt).
+  endMain, post`. `WALKER_GFX=low|flat`. Backface culling off. Batch size 12000, clip 0.3/4000 (CMakeLists.txt).
+- **Vulkan (the owner, Dec 2026: "just do the Vulkan port").** As in PolyGun: `WALKER_BGFX` (ON by default) replaces
+  raylib's drawing layer with `src/gfx2/rlgl_bgfx.cpp` (PolyGun's file; bgfx.cmake v1.172.9657-622 by FetchContent;
+  `FETCHCONTENT_SOURCE_DIR_BGFXCMAKE/BX/BIMG/BGFX` for local copies). Engine order: Vulkan, then Direct3D 12 (Windows),
+  then OpenGL; env `WALKER_RENDERER=vulkan|d3d12|opengl`; the menu's version line names the engine. Our raylib copy
+  already carries PolyGun's `GUNSMITH_BGFX` patches. Every GLSL shader in render.cpp has a `@gfx2:<name>` marker and a
+  line-for-line port in `src/gfx2/shaders` (vs_wworld, fs_wlit/wsky/wdepth/wssao/wdown/wup/wpost, world.sh);
+  **change both together**, then run `tools/build_shaders.sh <shaderc> <bgfx src>` (shaderc: bgfx.cmake with
+  `BGFX_BUILD_TOOLS=ON`, target shaderc) and commit `gen/` (SPIR-V, GLSL 330, DXIL). Rules for the ports: uniforms
+  vec4/mat4 only; samplers by fixed slot (`samplerStage`: texture0/srcTex 0, depthTex 1, occTex 2, bloomTex 4,
+  shadowMap 7), never a sampler named `texture0` in a post shader (raylib forces it to unit 0); `gl_FragCoord` only in
+  `main` (DirectX), no `mat2`, no int bit ops, no HLSL words as names (`lit`, `line`, `point`, `sample`). Measured here
+  (lavapipe Vulkan vs the OpenGL build, mean difference out of 255): battle 0.55, demo fight 0.60 (the hangar turns by
+  real time, so compared by eye). Screenshots need `mesa-vulkan-drivers` (lavapipe). bgfx's own OpenGL did not start
+  under xvfb here (it falls through to Vulkan); the Windows exe is not run here. MinGW needs `CMAKE_SYSTEM_PROCESSOR
+  x86_64` in the toolchain (bx's SSE flags). `-DWALKER_BGFX=OFF` builds the plain raylib OpenGL renderer.
 - Installing and updating (ported from PolyGun, names changed): version in CMakeLists.txt (`project VERSION`,
   `WALKER_STAGE`) -> generated `version.hpp` (`version::text()`); `tools/version.sh` prints it for scripts. Pushing a
   raised version to main publishes a PUBLIC release in this repository (release.yml): `ProjectWalker-Setup.exe` (NSIS,

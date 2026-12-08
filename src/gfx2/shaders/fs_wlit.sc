@@ -6,12 +6,12 @@ uniform vec4 ambSky; uniform vec4 ambGnd; uniform vec4 skyTop; uniform vec4 terr
 uniform vec4 shadowP; uniform mat4 lightVP;
 SAMPLER2D(shadowMap, 7);
 uniform vec4 lightPos[8]; uniform vec4 lightCol[8]; uniform vec4 lightN;
-float shadowAt(vec3 P, vec3 N, float NdL){
+float shadowAt(vec3 P, vec3 N, float NdL, vec2 fc){
  if(shadowP.x<0.5) return 1.0;
  vec4 c=mul(lightVP, vec4(P+N*(0.06+0.12*(1.0-NdL)),1.0)); vec3 s=c.xyz/c.w*0.5+0.5;
  if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0||s.z>1.0) return 1.0;
  float litSum=0.0;
- float a0=h2(gl_FragCoord.xy)*6.2831853; float ca=cos(a0); float sa=sin(a0);
+ float a0=h2(fc)*6.2831853; float ca=cos(a0); float sa=sin(a0);
  for(int i=0;i<12;i++){
   float t=(float(i)+0.5)/12.0; float ph=float(i)*2.3999632;
   vec2 o=vec2(cos(ph),sin(ph)); o=vec2(ca*o.x-sa*o.y, sa*o.x+ca*o.y)*sqrt(t)*shadowP.y*2.2;
@@ -60,7 +60,7 @@ void main(){
  float k=(rough+1.0)*(rough+1.0)/8.0; float G=NdL/(NdL*(1.0-k)+k)*NdV/(NdV*(1.0-k)+k);
  vec3 spec=D*F*G/max(4.0*NdL*NdV,1e-3);
  vec3 kd=(1.0-F)*(1.0-metal);
- float sh=shadowAt(P,N,NdL);
+ float sh=shadowAt(P,N,NdL,gl_FragCoord.xy);
  vec3 col=(kd*alb/PI+spec)*sunCol.xyz*NdL*sh;
  float up=N.y*0.5+0.5;
  vec3 amb=mix(ambGnd.xyz,ambSky.xyz,up);

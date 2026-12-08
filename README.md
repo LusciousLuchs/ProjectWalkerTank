@@ -92,7 +92,7 @@ has researched by that tier.
 
 ```
 cmake -S . -B build && cmake --build build -j && ./build/walker_tests      # headless core and tests (Linux)
-cmake -S . -B build -DWALKER_NATIVE_APP=ON && cmake --build build -j        # the game, natively on Linux (X11)
+cmake -S . -B build -DWALKER_NATIVE_APP=ON && cmake --build build -j        # the game, natively on Linux (X11; Vulkan via bgfx, -DWALKER_BGFX=OFF for plain OpenGL)
 cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake-mingw-toolchain.cmake && cmake --build build-win -j   # Windows .exe from Linux (MinGW-w64)
 ```
 

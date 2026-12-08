@@ -61,7 +61,7 @@ if(WALKER_BUILD_APP)
   # PolyGun: raylib's drawing layer (rlgl) is replaced by src/gfx2/rlgl_bgfx.cpp and its window has no OpenGL context.
   # Fetched at configure time, pinned (FETCHCONTENT_SOURCE_DIR_BGFXCMAKE=<dir> uses a local copy). OFF builds plain
   # raylib OpenGL. Shaders: src/gfx2/shaders, compiled by tools/build_shaders.sh into the committed gen/ headers.
-  option(WALKER_BGFX "Draw with bgfx (Vulkan); OFF builds raylib's own OpenGL renderer" OFF)
+  option(WALKER_BGFX "Draw with bgfx (Vulkan); OFF builds raylib's own OpenGL renderer" ON)
   if(WALKER_BGFX)
     include(FetchContent)
     set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)

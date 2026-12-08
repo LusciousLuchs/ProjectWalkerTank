@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gunsmith3D - compile the new engine's shaders (src/gfx2/shaders/*.sc) for each backend into C arrays the game embeds
+# Project Walker (from PolyGun) - compile the new engine's shaders (src/gfx2/shaders/*.sc) for each backend into C arrays the game embeds
 # (src/gfx2/shaders/gen/*.h). Run on a Linux machine with bgfx's shaderc (built from bgfx.cmake with tools on):
 #   tools/build_shaders.sh /path/to/shaderc /path/to/bgfx
 # Backends: Vulkan (SPIR-V), OpenGL (GLSL 3.30) and Direct3D 12 (DXIL, s_6_0). Direct3D 11's bytecode needs Microsoft's
