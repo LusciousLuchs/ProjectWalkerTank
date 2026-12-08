@@ -30,7 +30,10 @@ void WalkerMech::_bind_methods() {
 
 void WalkerMech::set_design_json(const String& json) {
     MechDesign d;
-    if (designFromJson(json.utf8().get_data(), d)) { design = d; vis = MechVis(); }
+    if (!designFromJson(json.utf8().get_data(), d)) return;
+    bool sameFrame = d.legType == design.legType && d.size == design.size;   // (keep the gait going through small edits)
+    design = d;
+    if (!sameFrame) vis = MechVis();
 }
 String WalkerMech::get_design_json() const { return String::utf8(designToJson(design).c_str()); }
 float WalkerMech::hull_height() const { return chassisOf(design).hullY; }

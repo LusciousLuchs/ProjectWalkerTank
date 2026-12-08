@@ -6,6 +6,7 @@
 #include "walker_mech.hpp"
 #include "walker_rules.hpp"
 #include "walker_battle.hpp"
+#include "walker_design.hpp"
 
 using namespace godot;
 
@@ -14,6 +15,7 @@ static void initialize(ModuleInitializationLevel level) {
     GDREGISTER_CLASS(walker::WalkerMech);
     GDREGISTER_CLASS(walker::WalkerRules);
     GDREGISTER_CLASS(walker::WalkerBattle);
+    GDREGISTER_CLASS(walker::WalkerDesign);
 }
 static void uninitialize(ModuleInitializationLevel) {}
 

@@ -4,6 +4,7 @@
 #include "mech.hpp"
 #include "factions.hpp"
 #include "version.hpp"
+#include "walker_design.hpp"
 
 using namespace godot;
 
@@ -16,6 +17,10 @@ void WalkerRules::_bind_methods() {
     ClassDB::bind_static_method("WalkerRules", D_METHOD("factions"), &WalkerRules::factions);
     ClassDB::bind_static_method("WalkerRules", D_METHOD("starter_design", "faction"), &WalkerRules::starter_design);
     ClassDB::bind_static_method("WalkerRules", D_METHOD("stats", "design_json"), &WalkerRules::stats);
+    ClassDB::bind_static_method("WalkerRules", D_METHOD("legs"), &WalkerRules::legs);
+    ClassDB::bind_static_method("WalkerRules", D_METHOD("sizes", "legs"), &WalkerRules::sizes);
+    ClassDB::bind_static_method("WalkerRules", D_METHOD("weapons"), &WalkerRules::weapons);
+    ClassDB::bind_static_method("WalkerRules", D_METHOD("shields"), &WalkerRules::shields);
 }
 String WalkerRules::version() { return S(version::text()); }
 Array WalkerRules::factions() {
@@ -32,16 +37,43 @@ Array WalkerRules::factions() {
 }
 String WalkerRules::starter_design(int f) { return S(designToJson(starterDesign(f)).c_str()); }
 Dictionary WalkerRules::stats(const String& json) {
-    MechDesign d; Dictionary out;
-    if (!designFromJson(json.utf8().get_data(), d)) return out;
-    MechStats s = computeStats(d);
-    out["mass"] = s.mass; out["max_mass"] = s.maxMass; out["armor"] = s.armor; out["structure"] = s.structure;
-    out["shield"] = s.shield; out["speed"] = s.speed; out["turn"] = s.turn; out["power"] = s.power; out["power_use"] = s.powerUse;
-    out["heat_per_sec"] = s.heatPerSec; out["cooling"] = s.cooling; out["dps"] = s.dps; out["alpha"] = s.alpha;
-    out["range"] = s.maxRange; out["cost"] = s.cost; out["weapons"] = s.weapons;
-    out["frame"] = S(chassisOf(d).name.c_str());
-    Array w; for (auto& x : s.warnings) w.push_back(S(x.c_str()));
-    out["warnings"] = w;
+    MechDesign d;
+    if (!designFromJson(json.utf8().get_data(), d)) return Dictionary();
+    return statsDict(d);
+}
+Array WalkerRules::legs() {
+    Array out;
+    for (int i = 0; i < CHASSIS_COUNT; i++) {
+        const LegType& L = legType(i);
+        Dictionary d; d["name"] = S(L.name); d["desc"] = S(L.desc); d["legs"] = L.legs;
+        d["speed"] = L.speed; d["load"] = L.load; d["stability"] = L.stability;
+        out.push_back(d);
+    }
+    return out;
+}
+Array WalkerRules::sizes(int legs) {
+    Array out;
+    for (int i = 0; i < SIZE_COUNT; i++) {
+        const Chassis& c = chassis(legs, i);
+        Dictionary d; d["name"] = S(sizeClass(i).name); d["desc"] = S(sizeClass(i).desc); d["mass"] = c.mass; d["hardpoints"] = (int)c.hardpoints.size();
+        out.push_back(d);
+    }
+    return out;
+}
+Array WalkerRules::weapons() {
+    Array out;
+    for (auto& w : weaponList()) {
+        Dictionary d;
+        d["id"] = String(w.id); d["name"] = S(w.name); d["category"] = S(w.category); d["desc"] = S(w.desc); d["size"] = w.size;
+        d["kind"] = S(kindName(w.kind)); d["mass"] = w.mass; d["power"] = w.power; d["heat"] = w.heat; d["damage"] = w.damage;
+        d["count"] = w.count; d["cooldown"] = w.cooldown; d["range"] = w.range; d["splash"] = w.splash; d["ammo"] = w.ammo;
+        d["cost"] = w.cost; d["tier"] = w.tier;
+        out.push_back(d);
+    }
+    return out;
+}
+Array WalkerRules::shields() {
+    Array out; for (int i = 0; i <= MAX_SHIELD; i++) out.push_back(S(shieldName(i)));
     return out;
 }
 }

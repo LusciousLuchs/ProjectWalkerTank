@@ -14,5 +14,9 @@ public:
     static godot::Array factions();
     static godot::String starter_design(int faction);
     static godot::Dictionary stats(const godot::String& design_json);
+    static godot::Array legs();                 // leg layouts: name, desc, legs, speed, load, stability
+    static godot::Array sizes(int legs);        // sizes for a leg layout: name, desc, mass, hardpoints
+    static godot::Array weapons();              // the whole roster
+    static godot::Array shields();              // shield generator names by tier
 };
 }

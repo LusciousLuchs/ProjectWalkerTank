@@ -14,7 +14,7 @@ func _ready() -> void:
 	add_child(battle)
 	var cfg: Dictionary = Game.battle_config
 	if cfg.is_empty():
-		Game.start_battle()   # (started straight from the command line: the workshop's design)
+		Game.command_line_battle()   # (started straight from the command line: the workshop's design)
 		return
 	battle.start(cfg)
 	battle.fov = float(Game.arg("--fov", "55"))

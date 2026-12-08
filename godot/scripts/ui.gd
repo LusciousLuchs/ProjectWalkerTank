@@ -86,4 +86,68 @@ static func theme() -> Theme:
 	t.set_color("font_color", "Button", TEXT)
 	t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_stylebox("panel", "PanelContainer", style_box(GLASS, cyan(0.35)))
+	# tabs: tight, cyan underline on the open one
+	var tab := style_box(Color(0.03, 0.10, 0.14, 0.9), cyan(0.15))
+	tab.set_content_margin_all(5); tab.content_margin_left = 8; tab.content_margin_right = 8
+	var tab_on := style_box(Color(0.08, 0.26, 0.34, 1.0), cyan(0.9))
+	tab_on.set_content_margin_all(5); tab_on.content_margin_left = 8; tab_on.content_margin_right = 8
+	tab_on.border_width_top = 0; tab_on.border_width_left = 0; tab_on.border_width_right = 0; tab_on.border_width_bottom = 2
+	t.set_stylebox("tab_unselected", "TabContainer", tab)
+	t.set_stylebox("tab_hovered", "TabContainer", tab)
+	t.set_stylebox("tab_selected", "TabContainer", tab_on)
+	var tp := StyleBoxEmpty.new()
+	tp.content_margin_top = 8
+	t.set_stylebox("panel", "TabContainer", tp)
+	t.set_font_size("font_size", "TabContainer", 15)
+	t.set_color("font_selected_color", "TabContainer", Color.WHITE)
+	t.set_color("font_unselected_color", "TabContainer", DIM)
+	t.set_color("font_color", "CheckBox", TEXT)
+	var none := StyleBoxEmpty.new()
+	none.set_content_margin_all(3)
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]: t.set_stylebox(st, "CheckBox", none)
+	t.set_color("font_hover_color", "CheckBox", Color.WHITE)
+	t.set_icon("unchecked", "CheckBox", _box_icon(false, false))
+	t.set_icon("checked", "CheckBox", _box_icon(true, false))
+	t.set_icon("radio_unchecked", "CheckBox", _box_icon(false, true))
+	t.set_icon("radio_checked", "CheckBox", _box_icon(true, true))
+	t.set_color("font_pressed_color", "CheckBox", TEXT)
+	# sliders: a thin dark track, filled cyan up to the grabber
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0, 0, 0, 0.5)
+	track.border_color = cyan(0.35)
+	track.set_border_width_all(1)
+	track.content_margin_top = 3; track.content_margin_bottom = 3
+	var filled := StyleBoxFlat.new()
+	filled.bg_color = cyan(0.55)
+	filled.content_margin_top = 3; filled.content_margin_bottom = 3
+	t.set_stylebox("slider", "HSlider", track)
+	t.set_stylebox("grabber_area", "HSlider", filled)
+	t.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	t.set_color("font_color", "OptionButton", TEXT)
 	return t
+
+# the tick box and the round choice, drawn here: an outline, filled when on
+static func _box_icon(on: bool, round: bool) -> Texture2D:
+	var n := 18
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := (n - 1) / 2.0
+	for y in n:
+		for x in n:
+			var inside: bool
+			var edge: bool
+			if round:
+				var d := Vector2(x - c, y - c).length()
+				inside = d <= c - 0.5
+				edge = inside and d > c - 2.0
+				var core := d <= c - 4.0
+				if on and core: img.set_pixel(x, y, CYAN)
+				elif edge: img.set_pixel(x, y, cyan(0.8))
+				elif inside: img.set_pixel(x, y, Color(0, 0, 0, 0.45))
+			else:
+				edge = x <= 1 or y <= 1 or x >= n - 2 or y >= n - 2
+				var core2 := x >= 4 and y >= 4 and x <= n - 5 and y <= n - 5
+				if on and core2: img.set_pixel(x, y, CYAN)
+				elif edge: img.set_pixel(x, y, cyan(0.8))
+				else: img.set_pixel(x, y, Color(0, 0, 0, 0.45))
+	return ImageTexture.create_from_image(img)
