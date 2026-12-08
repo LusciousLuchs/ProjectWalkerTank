@@ -17,9 +17,10 @@
 //   --scene camppick | camphub | research | operation (a campaign, with --faction F; --op N; --tier T researches
 //           everything up to tier T first)
 //   --tanks N --infantry N --helis N --jets N --hold --three F   (sandbox battle options)
+//   --weapon ID   put that weapon on the first two hardpoints (hangar and battle scenes)
 //   --demo   the player's mech fights by AI
 int main(int argc, char** argv) {
-    const char* shot = nullptr; int frames = 0; const char* scene = "menu";
+    const char* shot = nullptr; const char* weapon = nullptr; int frames = 0; const char* scene = "menu";
     int fac = 0, ch = -1, sz = -1, enemy = 1, seed = 3, W = 1440, H = 810, tabArg = 0, count = 3;
     float pitch = -99; bool demo = false, hold = false; int op = 0, tier = 0, three = -1, tanks = 0, infantry = 0, helis = 0, jets = 0;
     for (int i = 1; i < argc; i++) {
@@ -43,6 +44,7 @@ int main(int argc, char** argv) {
         else if (is("--helis") || is("--gunships")) helis = atoi(argv[++i]);
         else if (is("--jets")) jets = atoi(argv[++i]);
         else if (is("--three")) three = atoi(argv[++i]);
+        else if (is("--weapon")) weapon = argv[++i];
         else if (!strcmp(argv[i], "--hold")) hold = true;
         else if (!strcmp(argv[i], "--demo")) demo = true;
     }
@@ -90,6 +92,7 @@ int main(int argc, char** argv) {
             G.design.mounts = d.mounts; G.design.hullStyle = d.hullStyle; G.design.cockpit = d.cockpit; G.design.legStyle = d.legStyle;
             G.design.details = d.details; G.design.plating = d.plating; G.design.pattern = d.pattern; G.design.emblem = d.emblem; G.design.number = d.number;
         }
+        if (weapon) { setMount(G.design, 0, weapon); setMount(G.design, 1, weapon); }
         if (!strcmp(scene, "setup")) G.mode = Mode::Setup;
         if (!strcmp(scene, "battle")) G.startBattle();
     }

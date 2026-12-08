@@ -11,7 +11,7 @@ Newest first. The top section becomes the release notes on GitHub.
 - **New equipment:** autocannons, the Pact's rotary cannon, the Empire's chain gun, tank cannons (60 to 125 mm), SAM launchers, grenade launchers, a melee ram, mortars, incendiary rockets and a plasma projector.
 - **New battles:** hold the ground, three-way fights, and fog of war (you only see enemies within sensor range).
 - **New enemies alongside the walkers:** older main battle tanks, infantry squads with ATGM teams (step on them), stealth helicopters firing ATGMs from a distance and stealth fighters making fast attack runs. Stealth aircraft only show up close in or right after they fire. Later operations bring more of them.
-- **Anti-air improves with each tier:** SAM launcher (tier 1), 35 mm flak cannon (tier 2), advanced SAM (tier 3), long-range SAM battery (tier 4). Better seekers see stealth aircraft from further away and fall for flares less often.
+- **Anti-air improves with each tier:** SAM launcher (tier 1), 35 mm flak cannon (tier 2; dual-purpose, it also fires armour-piercing shells at walkers and tanks), advanced SAM (tier 3), long-range SAM battery (tier 4). Better seekers see stealth aircraft from further away and fall for flares less often.
 - **Balance reset:** no faction has stat strengths or weaknesses while a new balance is worked out. No faction calls in orbital or air strikes for now.
 
 ## 0.1.0-alpha: the first prototype

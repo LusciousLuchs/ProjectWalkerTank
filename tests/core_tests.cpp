@@ -234,6 +234,29 @@ int main() {
       CHECK(heli1 >= 3, "tier-1 SAMs can bring a helicopter down");
       CHECK(heliFlak >= 3, "flak brings helicopters down");
       CHECK(jet4 > jet1 && jet4 >= 4, "better anti-air at higher tiers: long-range SAMs get jets that tier-1 SAMs miss"); }
+    // flak is dual-purpose: armour-piercing shells against walkers and tanks
+    { auto flakVs = [](bool tank, const char* gun = "flak") {
+          BattleConfig cfg; cfg.player.legType = (int)ChassisId::Quad; cfg.player.size = 1; cfg.player.faction = (int)FactionId::Sankofa;
+          setMount(cfg.player, 0, gun); setMount(cfg.player, 1, gun);
+          cfg.enemyFaction = (int)FactionId::Pact; cfg.enemyCount = 1; cfg.budget = false; cfg.seed = 3; cfg.tanks = tank ? 1 : 0;
+          Battle b; b.init(cfg); b.autopilot = true; b.obstacles.clear();
+          Mech& p = b.mechs[0]; Mech& e = b.mechs[1]; e.weapons.clear();
+          if (tank) b.units[0].pos = {p.x, 0, p.z + 250}; else { e.x = p.x; e.z = p.z + 250; }
+          float hp0 = tank ? b.units[0].hp : e.armor + e.structure + e.shield;
+          PlayerInput in;
+          for (int i = 0; i < 120 * 30; i++) {
+              if (tank) { e.x = 400; e.z = 400; e.vx = e.vz = 0; }
+              p.structure = p.structureMax; p.armor = p.armorMax;
+              b.step(1.0f / 120, in);
+          }
+          float hp = tank ? (b.units[0].alive ? b.units[0].hp : 0) : (e.alive ? e.armor + e.structure + e.shield : 0);
+          return 1.0f - hp / hp0;
+      };
+      float vw = flakVs(false), vt = flakVs(true);
+      printf("flak on the ground, 30 s: walker %.0f%% destroyed, tank %.0f%% (35 mm autocannon: %.0f%%, %.0f%%; 60 mm gun: %.0f%%, %.0f%%)\n", vw * 100, vt * 100,
+             flakVs(false, "ac35") * 100, flakVs(true, "ac35") * 100, flakVs(false, "c60") * 100, flakVs(true, "c60") * 100);
+      CHECK(vw > 0.2f, "flak hurts walkers"); CHECK(vt > 0.5f, "flak hurts tanks");
+      CHECK(vsArmor(FireKind::Flak) > 1.0f && !isAirOnly(FireKind::Flak) && isAirOnly(FireKind::Sam), "flak is dual-purpose, SAMs are not"); }
     // stealth: aircraft only show close in or just after firing; better SAM seekers find them further out
     { BattleConfig cfg; cfg.player = newCampaign(FactionId::Sankofa).design; cfg.enemyFaction = 0; cfg.enemyCount = 1; cfg.budget = false; cfg.helis = 1;
       Battle b; b.init(cfg); Mech& p = b.mechs[0]; Unit& h = b.units[0];

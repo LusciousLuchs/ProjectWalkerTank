@@ -60,7 +60,8 @@ and the research costs are placeholders: the workbook leaves them open.
   (shoots down aircraft), grenade launchers and a melee ram. Tier 2: tank cannons and mortars. Tier 3: lasers
   (everyone but Gran Colombia), railguns (Gran Colombia only), artillery. Tier 4: the factions' advanced weapons.
 - **Anti-air gets better with each tier** (all factions): SAM launcher (T1, aircraft often beat it with flares), 35 mm
-  flak cannon (T2, bursts near aircraft, needs no lock), advanced SAM (T3, seeker sees stealth aircraft at 250 m and is
+  flak cannon (T2, dual-purpose: air bursts at aircraft with no lock to decoy, armour-piercing shells at walkers and
+  tanks), advanced SAM (T3, seeker sees stealth aircraft at 250 m and is
   harder to decoy) and the long-range SAM battery (T4, 900 m, sees stealth at 500 m, rarely decoyed).
   `walker_balance aa` measures each against one helicopter and one jet.
 - **The workshop**: a weapon on each hardpoint (small / medium / large slots; a bigger slot takes a smaller gun) in two

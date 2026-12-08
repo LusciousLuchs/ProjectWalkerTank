@@ -361,12 +361,27 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
         }
         return;
     }
+    // flak: an aircraft near the aim point gets radar-laid air bursts (led, with a guess at a fast mover's next
+    // position); anything else gets armour-piercing shells along the gun line
+    const Unit* flakAir = nullptr;
+    if (d.kind == FireKind::Flak) {
+        float bd = 1e9f;
+        for (auto& u : b.units) {
+            if (!isAir(u.kind) || !b.canLock(m, d, u)) continue;
+            float dd = len3(u.pos - aim);
+            if (dd < unitDef(u.kind).radius + 20 && dd < bd) { bd = dd; flakAir = &u; }
+        }
+        if (flakAir) {
+            float sp = len3(flakAir->vel) * 0.1f, dist = len3(flakAir->pos - mp);
+            aim = flakAir->pos + flakAir->vel * (dist / d.speed) + V3{b.rng.gauss() * sp, b.rng.gauss() * sp * 0.5f, b.rng.gauss() * sp};
+        }
+    }
     V3 dir = norm3(aim - mp);
     // weapons are fixed to the torso: they can only swing so far off its facing
     float yaw = std::atan2(dir.x, dir.z);
     float off = wrapPi(yaw - m.torsoYaw);
     float lim = 0.22f;
-    if (std::fabs(off) > lim && !isAntiAir(d.kind)) {   // (anti-air mounts slew on their own: any direction)
+    if (std::fabs(off) > lim && !(isAirOnly(d.kind) || flakAir)) {   // (anti-air mounts slew on their own: any direction)
         yaw = m.torsoYaw + (off > 0 ? lim : -lim);
         float h = std::sqrt(dir.x * dir.x + dir.z * dir.z);
         dir = {std::sin(yaw) * h, dir.y, std::cos(yaw) * h};
@@ -375,6 +390,7 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
     float horiz = std::hypot(aim.x - mp.x, aim.z - mp.z);
     for (int i = 0; i < d.count; i++) {
         float spreadDeg = d.spread / std::max(0.3f, t.accuracy * m.stats.stability);   // fire control x a steady frame
+        if (d.kind == FireKind::Flak && !flakAir) spreadDeg *= 0.5f;   // flat-shooting AP shells group tighter than air bursts
         // heavier mechs are steadier gun platforms; a charging light mech is not
         float sy = b.rng.gauss() * spreadDeg * PI / 180.0f * 0.5f, sp = b.rng.gauss() * spreadDeg * PI / 180.0f * 0.5f;
         Projectile p; p.owner = m.id; p.team = m.team; p.pos = p.prev = mp; p.damage = d.damage * damageMul(t, d.kind); p.src = d.kind; p.fire = d.fire;
@@ -419,10 +435,13 @@ static void fireWeapon(Battle& b, Mech& m, WeaponState& w, V3 aim) {
                     if (dd2 < bd) { bd = dd2; p.targetUnit = ui; }
                 }
                 break; }
-            case FireKind::Flak: {  // time-fused shells: burst where the aircraft is (or near one on the way)
-                p.kind = ProjKind::Bullet; p.antiAir = true;
-                p.life = std::min(len3(aim - mp) / speed, d.range / speed) * b.rng.range(0.97f, 1.03f);
-                break; }
+            case FireKind::Flak:
+                p.kind = ProjKind::Bullet;
+                if (flakAir) {   // time-fused shells: burst where the aircraft is (or near one on the way)
+                    p.antiAir = true;
+                    p.life = std::min(len3(aim - mp) / speed, d.range / speed) * b.rng.range(0.97f, 1.03f);
+                } else { p.splash = 0; p.damage *= FLAK_GROUND_MUL; }   // armour-piercing, direct hits only
+                break;
             case FireKind::Grenade: {
                 p.kind = ProjKind::Shell; p.gravity = GRAV; p.lobbed = true;
                 float pt; solveArc(speed, GRAV, horiz, aim.y - mp.y, pt, true);
@@ -522,12 +541,7 @@ static void aiAntiAir(Battle& b, Mech& m) {
             if (d < bd && d < w.def->range * 0.85f) { bd = d; best = &u; }
         }
         if (!best) continue;
-        V3 aim = best->pos;
-        if (w.def->kind == FireKind::Flak) {   // lead it; a fast mover's next position is a guess
-            float sp = len3(best->vel) * 0.1f;
-            aim = aim + best->vel * (bd / w.def->speed) + V3{b.rng.gauss() * sp, b.rng.gauss() * sp * 0.5f, b.rng.gauss() * sp};
-        }
-        fireWeapon(b, m, w, aim);
+        fireWeapon(b, m, w, best->pos);   // (flak leads it there)
     }
 }
 
@@ -623,7 +637,7 @@ static void aiThink(Battle& b, Mech& m, float dt, float diffScale) {
         if (!b.callOrbital(m, lead)) b.callAir(m, {foe.x, 0, foe.z});
     }
     for (auto& w : m.weapons) {
-        if (w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0 || isAntiAir(w.def->kind)) continue;
+        if (w.destroyed || w.cooldown > 0 || m.overheated || w.ammo == 0 || isAirOnly(w.def->kind)) continue;
         if (foe.air && isLobbed(w.def->kind)) continue;
         if (w.def->kind == FireKind::Melee) {   // only when it can reach
             if (foe.air) continue;
@@ -956,11 +970,12 @@ void Battle::step(float dt, const PlayerInput& in) {
                 V3 d = p.pos - p.prev; float l2 = d.x * d.x + d.y * d.y + d.z * d.z;
                 float t = l2 > 1e-6f ? std::clamp(((u.pos.x - p.prev.x) * d.x + (u.pos.y - p.prev.y) * d.y + (u.pos.z - p.prev.z) * d.z) / l2, 0.0f, 1.0f) : 0;
                 V3 c = p.prev + d * t;
-                float reach = ud.radius + (p.antiAir ? 2.5f : 0) + (p.src == FireKind::Flak ? 4.0f : 0);
+                bool burst = p.antiAir && p.src == FireKind::Flak;
+                float reach = ud.radius + (p.antiAir ? 2.5f : 0) + (burst ? 4.0f : 0);
                 if (len3(c - u.pos) < reach) {
                     p.pos = c;
                     static const float sp[3] = {1, 0.8f, 0.4f};
-                    if (p.src == FireKind::Flak) explode(*this, c, p.splash, p.damage, p.owner, p.team, p.src);
+                    if (burst) explode(*this, c, p.splash, p.damage, p.owner, p.team, p.src);
                     else { damageUnit(*this, u, p.damage, p.owner, p.src); spawnFx(*this, p.splash > 0 ? FxKind::Explosion : FxKind::Spark, c, p.splash > 0 ? 2.0f : 0.8f, sp); }
                     hit = true; break;
                 }

@@ -20,7 +20,8 @@ See README.md for the feature list, controls, build commands and source layout.
   (pick one of six factions, research, operations; Supreme Commander inspiration) and Sandbox (everything unlocked,
   unrestricted mixing). All six factions are hostile; no allies. Only walkers are player-controlled; aircraft and
   infantry may appear as NPCs (sim `Unit`: old main battle tanks, infantry squads, stealth ATGM helicopters, stealth
-  fighters; the owner, Dec 2026: "as tiers go up, the AA weaponry also improves": SAM T1, flak T2, advanced SAM T3,
+  fighters; the owner, Dec 2026: "as tiers go up, the AA weaponry also improves": SAM T1, flak T2 (dual-purpose, the owner: "also DP as anti-mech and
+  anti-armor": AP shells at ground targets, `FLAK_GROUND_MUL`), advanced SAM T3,
   long-range SAM T4, `walker_balance aa`). Every faction starts with a biped; no faction leg
   restrictions; classes biped > tripod > quadruped > hexapod > octopod researched by all. Enemy progression keeps pace
   with the player's. Tier 1 kit for all: autocannons (35 mm), rockets, SAM (every walker can carry one), ATGM, MG,

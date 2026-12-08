@@ -108,7 +108,9 @@ float vsShield(FireKind k);
 float vsArmor(FireKind k);
 bool isGuided(FireKind k);      // missiles and SAMs
 bool isLobbed(FireKind k);      // artillery, mortars, grenades
-bool isAntiAir(FireKind k);     // SAMs and flak: only shoot at aircraft
+bool isAntiAir(FireKind k);     // SAMs and flak: can engage aircraft
+bool isAirOnly(FireKind k);     // SAMs: nothing but aircraft (flak is dual-purpose)
+constexpr float FLAK_GROUND_MUL = 0.65f;   // flak's armour-piercing shells against walkers and tanks, per shell
 const char* kindName(FireKind k);
 
 // What a player (or an enemy) may use: everything in the sandbox, what has been researched in the campaign.

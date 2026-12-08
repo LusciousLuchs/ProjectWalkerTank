@@ -100,8 +100,9 @@ static const std::vector<WeaponDef> WEAPONS = {
  {"sam","SAM Launcher","Anti-air","Two short-range surface-to-air missiles that hunt aircraft. Slow to turn: jets and flares "
    "beat them often. Useless against walkers.",
    0,FireKind::Sam, 0.8f,0.2f,1.0f, 45,2,6.0f,450,220,2.0f,3.0f,10,3.5f,14, 1,true,ALL,0,{0.9f,0.95f,1.0f}},
- {"flak","35 mm Flak Cannon","Anti-air","Twin radar-laid guns whose shells burst at the aircraft's range. No missile to decoy "
-   "with flares; deadly to helicopters, hard work against jets.",
+ {"flak","35 mm Flak Cannon","Anti-air","Dual-purpose twin guns. At aircraft, radar-laid shells burst at "
+   "their range: no missile to decoy with flares, deadly to helicopters, hard work against jets. At walkers and tanks "
+   "they fire armour-piercing shells.",
    1,FireKind::Flak, 3.2f,0.8f,2.0f, 12,2,0.45f,600,1000,1.2f,8.0f,-1,0,30, 2,false,ALL,0,{1.0f,0.85f,0.5f}, 250},
  {"sam2","Advanced SAM Launcher","Anti-air","Faster, longer-ranged missiles with better seekers: harder to decoy, and their "
    "own radar finds stealth aircraft out to 350 m.",
@@ -181,13 +182,14 @@ float vsShield(FireKind k) {
     switch (k) {
         case FireKind::Beam: return 1.3f;
         case FireKind::Plasma: return 1.2f;
-        case FireKind::Bullet: case FireKind::Rail: case FireKind::Melee: return 0.8f;
+        case FireKind::Bullet: case FireKind::Rail: case FireKind::Melee: case FireKind::Flak: return 0.8f;
         default: return 1.0f;
     }
 }
-float vsArmor(FireKind k) { return k == FireKind::Beam ? 0.85f : 1.0f; }
+float vsArmor(FireKind k) { return k == FireKind::Beam ? 0.85f : k == FireKind::Flak ? 1.15f : 1.0f; }   // (flak: AP shells)
 bool isGuided(FireKind k) { return k == FireKind::Missile || k == FireKind::Sam; }
 bool isAntiAir(FireKind k) { return k == FireKind::Sam || k == FireKind::Flak; }
+bool isAirOnly(FireKind k) { return k == FireKind::Sam; }
 bool isLobbed(FireKind k) { return k == FireKind::Artillery || k == FireKind::Grenade; }
 const char* kindName(FireKind k) {
     static const char* N[] = {"Gun", "Laser", "Rail", "Rockets", "Guided missile", "Indirect", "Grenades", "Melee", "Plasma", "Anti-air missile", "Flak"};
@@ -229,8 +231,8 @@ MechStats computeStats(const MechDesign& d) {
         s.weapons++;
         wMass += w->mass; wPower += w->power; wCost += w->cost;
         float cd = w->cooldown;
-        if (isAntiAir(w->kind)) { heat += w->heat / cd * 0.3f; continue; }   // (no firepower against walkers)
-        float volley = w->damage * w->count * damageMul(t, w->kind);
+        if (isAirOnly(w->kind)) { heat += w->heat / cd * 0.3f; continue; }   // (no firepower against walkers)
+        float volley = w->damage * w->count * damageMul(t, w->kind) * (w->kind == FireKind::Flak ? FLAK_GROUND_MUL : 1.0f);
         dps += volley / cd; alpha += volley;
         float r = w->range * t.range;
         rangeW += volley / cd; rangeSum += r * (volley / cd); maxR = std::max(maxR, r);
@@ -287,7 +289,7 @@ static float taste(Trait t, const WeaponDef& w) {
         case Trait::Jamming: if (w.kind == FireKind::Bullet || w.kind == FireKind::Missile) k = 1.5f; break;
         case Trait::Shields: if (w.kind == FireKind::Bullet || w.kind == FireKind::Beam) k = 1.5f; break;
     }
-    if (isAntiAir(w.kind)) k *= 0.25f;     // only worth a slot when there are aircraft about
+    if (isAirOnly(w.kind)) k *= 0.25f;     // only worth a slot when there are aircraft about
     if (w.kind == FireKind::Melee) k *= 0.3f;
     return k * (1.0f + 0.6f * (w.tier - 1));
 }
